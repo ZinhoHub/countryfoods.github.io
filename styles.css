@@ -543,7 +543,9 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
     .hero-title { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
     .hero-sub { font-size: 1rem; }
     .explore-actions .btn, .explore-actions .explore-hint { display: none; }
-    .globe-stage { aspect-ratio: auto; height: min(80vw, 340px); }
+    .hero-place { margin-top: -6px; }
+    /* Shrinks on short screens, so the button under it clears the bottom bar without scrolling. */
+    .globe-stage { aspect-ratio: auto; height: clamp(200px, 100svh - 410px, min(80vw, 340px)); }
     .globe-card::before { inset: -8% -10% 18%; }
     .globe-pick { display: flex; margin-top: 10px; }
     .map-legend { font-size: 0.84rem; gap: 4px 16px; }

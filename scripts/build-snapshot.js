@@ -1,5 +1,5 @@
 // Builds data/restaurants.json: London restaurant suggestions for every country,
-// shown to visitors in London when the live map service is busy.
+// which is where everyone starts. Also the backup for people using their location in London.
 //
 // Rather than one Overpass query per country (slow, and Overpass rate-limits), this pulls
 // every named restaurant/café/fast-food place in Greater London in ONE query and matches

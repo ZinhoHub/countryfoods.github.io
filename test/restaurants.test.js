@@ -124,7 +124,8 @@ test('cuisines match on whole words only', () => {
 });
 
 test('every country in the snapshot has somewhere to go, all of it matching', () => {
-    for (const [country, { results, regional }] of Object.entries(snapshot.countries)) {
+    for (const [country, { terms, results, regional }] of Object.entries(snapshot.countries)) {
+        assert.deepEqual(terms, CUISINES[country], `${country}: rebuild the saved list`);
         assert.ok(results.length + (regional?.results.length || 0) > 0, country);
         for (const r of results) assert.ok(servesCuisine(CUISINES[country], r.name, r.cuisine.join(';')), `${country}: ${r.name}`);
     }
