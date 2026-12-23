@@ -10,7 +10,7 @@
 
 const { redis, configured, cleanText } = require('../lib/redis');
 const { CUISINES } = require('../lib/cuisines');
-const { CITY, TOTAL_BUDGET_MS, buildQuery, queryOverpass, normalise, searchUrlFor } = require('../lib/overpass');
+const { CITY, TOTAL_BUDGET_MS, buildQuery, queryOverpass, normalise, searchUrlFor, servesCuisine, cleanWebsite } = require('../lib/overpass');
 const snapshot = require('../data/restaurants.json');
 
 const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
@@ -21,6 +21,19 @@ function fromSnapshot(country) {
     if (!entry) return null;
     return { country, city: CITY.name, terms: CUISINES[country], results: entry.results, regional: entry.regional || null,
              searchUrl: searchUrlFor(country), source: 'OpenStreetMap', fetchedAt: entry.fetchedAt, snapshot: true };
+}
+
+// Live and cached lookups only hold direct matches, so thin ones borrow the snapshot's regional list.
+// Lookups cached before the matching got stricter are checked again here.
+function withRegional(stored) {
+    const payload = { ...stored, results: stored.results
+        .filter(r => servesCuisine(CUISINES[stored.country], r.name, r.cuisine.join(';')))
+        .map(r => ({ ...r, website: cleanWebsite(r.website) })) };
+    const entry = snapshot.countries && snapshot.countries[payload.country];
+    if (payload.results.length >= 3 || !entry || !entry.regional) return payload;
+    const seen = new Set(payload.results.map(r => r.name.toLowerCase()));
+    const results = entry.regional.results.filter(r => !seen.has(r.name.toLowerCase()));
+    return { ...payload, regional: { ...entry.regional, results } };
 }
 
 module.exports = async (req, res) => {
@@ -37,7 +50,7 @@ module.exports = async (req, res) => {
         try { const raw = await redis('GET', cacheKey); if (raw) cached = JSON.parse(raw); } catch (_) { /* ignore */ }
     }
     if (cached && !forceLive && Date.now() - (cached.fetchedAt || 0) < FRESH_MS) {
-        return res.status(200).json({ ...cached, cached: true });
+        return res.status(200).json({ ...withRegional(cached), cached: true });
     }
 
     const snap = fromSnapshot(country);
@@ -46,14 +59,15 @@ module.exports = async (req, res) => {
     }
 
     try {
-        const results = normalise(await queryOverpass(buildQuery(terms), cached || snap ? 12000 : TOTAL_BUDGET_MS));
+        const found = await queryOverpass(buildQuery(terms), cached || snap ? 12000 : TOTAL_BUDGET_MS);
+        const results = normalise(found.filter(el => servesCuisine(terms, el.tags?.name || '', el.tags?.cuisine)));
         const payload = { country, city: CITY.name, terms, results, searchUrl: searchUrlFor(country), source: 'OpenStreetMap', fetchedAt: Date.now() };
         if (configured) {
             try { await redis('SET', cacheKey, JSON.stringify(payload)); } catch (_) { /* ignore */ }
         }
-        return res.status(200).json({ ...payload, cached: false });
+        return res.status(200).json({ ...withRegional(payload), cached: false });
     } catch (err) {
-        if (cached) return res.status(200).json({ ...cached, cached: true, stale: true });
+        if (cached) return res.status(200).json({ ...withRegional(cached), cached: true, stale: true });
         if (snap) return res.status(200).json({ ...snap, stale: true });
         const detail = 'debug' in (req.query || {}) ? err.message : undefined;
         return res.status(502).json({ error: 'Restaurant lookup is busy right now', country, city: CITY.name, searchUrl: searchUrlFor(country), detail });

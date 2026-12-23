@@ -31,7 +31,7 @@
             this.base = {};        // underlying state per code (flashes are undone back to this)
             this.features = [];    // GeoJSON features with .code
             this.byCode = {};
-            this.rotation = [-20, -35];   // [lambda, phi] — start over the Atlantic, tilted north
+            this.rotation = [-20, -25];   // [lambda, phi] — start over the Atlantic, tilted north
             this.zoom = 1;
             this.hoverCode = null;
             this.animation = null;
@@ -87,7 +87,7 @@
             this.colors = {
                 water: v('--map-water'), land: v('--map-land'), landHover: v('--map-land-hover'),
                 stroke: v('--map-stroke'), border: v('--border-strong'),
-                explored: v('--green'), spun: v('--amber'), lit: v('--accent'), selected: v('--accent'),
+                explored: v('--eaten'), spun: v('--picked'), lit: v('--lit'), selected: v('--lit'),
                 selectedStroke: v('--accent-contrast'), grid: v('--text-3'),
                 dark: document.documentElement.getAttribute('data-theme') === 'dark'
             };
@@ -101,9 +101,8 @@
             this.width = w; this.height = h;
             this.canvas.width = Math.round(w * this.dpr);
             this.canvas.height = Math.round(h * this.dpr);
-            this.canvas.style.width = `${w}px`;
-            this.canvas.style.height = `${h}px`;
-            this.baseScale = Math.min(w, h) / 2 - 14;
+            this.canvas.style.width = this.canvas.style.height = '100%';
+            this.baseScale = Math.min(w, h) / 2 - 1;
             this.projection.translate([w / 2, h / 2]);
             this.requestDraw();
         }
@@ -152,7 +151,7 @@
             // Ocean: flat colour with a whisper of light from the top-left so it reads as a sphere.
             const r = this.baseScale * this.zoom, cx = this.width / 2, cy = this.height / 2;
             const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
-            grad.addColorStop(0, colors.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.55)');
+            grad.addColorStop(0, colors.dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.25)');
             grad.addColorStop(1, 'rgba(255,255,255,0)');
             ctx.beginPath(); this.path(this.sphere);
             ctx.fillStyle = colors.water; ctx.fill();
@@ -172,7 +171,9 @@
                 if (state === 'selected') { selected.push(f); continue; }
                 ctx.beginPath(); this.path(f);
                 ctx.fillStyle = this.fillFor(state, f.code);
-                ctx.fill(); ctx.stroke();
+                // Eaten countries glow like lit windows; skipped while moving to keep phones smooth.
+                if (state === 'explored' && !this.moving) { ctx.shadowColor = colors.explored; ctx.shadowBlur = 14 * this.dpr; }
+                ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
             }
             for (const f of selected) {
                 ctx.beginPath(); this.path(f);
@@ -289,6 +290,7 @@
                 };
                 // Frames don't run in a hidden tab; the timer guarantees the flow still completes.
                 this.animation = {
+                    resolve,
                     frame: document.hidden ? 0 : requestAnimationFrame(step),
                     timer: setTimeout(finish, document.hidden ? 0 : duration + 250)
                 };
@@ -299,6 +301,8 @@
             if (!this.animation) return;
             cancelAnimationFrame(this.animation.frame);
             clearTimeout(this.animation.timer);
+            // Whoever is awaiting this animation must carry on, or an interrupted pick never finishes.
+            this.animation.resolve();
             this.animation = null;
         }
 
@@ -462,6 +466,7 @@
                 if (this.rollTimer) return;
                 e.preventDefault();
                 this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015));
+                if (pointers.size === 0) this.setMoving(false);   // back to full sharpness if this cut an animation short
             }, { passive: false });
         }
 
@@ -485,7 +490,7 @@
             make('+', 'Zoom in', () => this.animateTo({ zoom: clamp(this.zoom * 1.6, 1, 8), duration: 350 }));
             make('−', 'Zoom out', () => this.animateTo({ zoom: clamp(this.zoom / 1.6, 1, 8), duration: 350 }));
             this.resetButton = make('⤢', 'Show whole globe', () => { this.resetZoom(700); if (this.opts.onReset) this.opts.onReset(); });
-            this.container.appendChild(wrap);
+            this.container.closest('.setting').after(wrap);
             this.updateControls();
         }
 
