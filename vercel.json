@@ -1,5 +1,5 @@
 {
   "functions": {
-    "api/restaurants.js": { "maxDuration": 30 }
+    "api/restaurants.js": { "maxDuration": 60 }
   }
 }
