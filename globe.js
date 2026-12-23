@@ -19,7 +19,6 @@
 
     const RAD = Math.PI / 180;
     const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const easeOut = t => 1 - Math.pow(1 - t, 3);
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const shortestDelta = (from, to) => ((to - from + 540) % 360) - 180;
 
@@ -35,7 +34,7 @@
             this.zoom = 1;
             this.hoverCode = null;
             this.animation = null;
-            this.rollTimer = null;
+            this.rolling = false;
             this.pulseFrame = null;
             this.needsDraw = false;
             this.gesture = { moved: false, dragging: false };
@@ -252,28 +251,27 @@
         }
 
         // --- animation ---
-        animateTo({ rotation, zoom, duration = 900, ease = easeInOut, onFrame, raw = false }) {
+        animateTo({ rotation, zoom, duration = 900, path }) {
             this.cancelAnimation();
             const from = { rotation: [...this.rotation], zoom: this.zoom };
-            // `raw` keeps the longitude exactly as given (the roll passes several full turns);
-            // otherwise take the shortest way round.
+            // `path` (progress -> rotation) replaces the straight line there, for the roll.
             const target = {
                 rotation: rotation
-                    ? [raw ? rotation[0] : from.rotation[0] + shortestDelta(from.rotation[0], rotation[0]), clamp(rotation[1], -90, 90)]
+                    ? [from.rotation[0] + shortestDelta(from.rotation[0], rotation[0]), clamp(rotation[1], -90, 90)]
                     : from.rotation,
                 zoom: zoom ?? from.zoom
             };
             const start = performance.now();
+            const instant = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
             this.setMoving(true);
             return new Promise(resolve => {
                 const apply = t => {
-                    const k = ease(t);
-                    this.rotation = [
+                    const k = easeInOut(t);
+                    this.rotation = path ? path(t) : [
                         from.rotation[0] + (target.rotation[0] - from.rotation[0]) * k,
                         from.rotation[1] + (target.rotation[1] - from.rotation[1]) * k
                     ];
                     this.zoom = from.zoom + (target.zoom - from.zoom) * k;
-                    if (onFrame) onFrame(t);
                     this.draw();
                 };
                 const finish = () => {
@@ -291,8 +289,8 @@
                 // Frames don't run in a hidden tab; the timer guarantees the flow still completes.
                 this.animation = {
                     resolve,
-                    frame: document.hidden ? 0 : requestAnimationFrame(step),
-                    timer: setTimeout(finish, document.hidden ? 0 : duration + 250)
+                    frame: instant ? 0 : requestAnimationFrame(step),
+                    timer: setTimeout(finish, instant ? 0 : duration + 250)
                 };
             });
         }
@@ -334,57 +332,75 @@
         }
 
         /**
-         * The selection roll: spin the globe a few times, lighting up countries as they pass the
-         * front, decelerating until the winner is centred and highlighted.
+         * The countries a roll stops at, ending on the winner. Built backwards from the winner with the
+         * same random step each time, and the winner may also turn up earlier, so nothing on the way
+         * gives it away. Steps head east so it still reads as a spin.
          */
-        roll(candidates, winner, { duration = 3600 } = {}) {
-            this.cancelRoll();
-            this.container.classList.add('is-rolling');
-            const pool = candidates.filter(c => c !== winner && this.has(c));
-            const target = this.rotationFor(winner) || this.rotation;
-            const turns = 2;
-            const endLambda = this.rotation[0] - turns * 360 + shortestDelta(this.rotation[0], target[0]);
-            const lit = new Set();
-            let last = null;
-            const start = performance.now();
-
-            const flash = code => {
-                this.setState(code, 'lit'); lit.add(code);
-                setTimeout(() => { if (this.states[code] === 'lit') this.restoreState(code); lit.delete(code); }, 420);
-            };
-            const visiblePool = () => {
-                const centre = [-this.rotation[0], -this.rotation[1]];
-                return pool.filter(c => {
-                    const f = this.byCode[c];
-                    const p = f ? f.centroid : [MARKERS[c][1], MARKERS[c][0]];
-                    return d3.geoDistance(p, centre) < 60 * RAD;
+        static rollStops(pool, winner, lonOf, count = 3) {
+            const stops = [winner];
+            while (stops.length < count) {
+                const next = stops[0];
+                const others = pool.filter(c => c !== next);
+                if (!others.length) break;
+                const near = others.filter(c => {
+                    const east = (lonOf(next) - lonOf(c) + 360) % 360;
+                    return east > 25 && east < 130;
                 });
-            };
-            const tick = () => {
-                const t = Math.min(1, (performance.now() - start) / duration);
-                if (t >= 0.97 || pool.length === 0) { this.rollTimer = null; return; }
-                const front = visiblePool();
-                const choices = front.length ? front : pool;
-                let code = choices[Math.floor(Math.random() * choices.length)];
-                if (code === last && choices.length > 1) code = choices[(choices.indexOf(code) + 1) % choices.length];
-                last = code;
-                flash(code);
-                this.rollTimer = setTimeout(tick, 55 + 325 * t * t);
-            };
-            tick();
-
-            return this.animateTo({
-                rotation: [endLambda, target[1]], zoom: 1, duration, ease: easeOut, raw: true
-            }).then(() => {
-                this.cancelRoll();
-                lit.forEach(c => this.restoreState(c));
-                this.setState(winner, 'selected');
-            });
+                const from = near.length ? near : others;
+                stops.unshift(from[Math.floor(Math.random() * from.length)]);
+            }
+            return stops;
         }
 
-        cancelRoll() {
-            if (this.rollTimer) { clearTimeout(this.rollTimer); this.rollTimer = null; }
-            this.container.classList.remove('is-rolling');
+        /**
+         * The selection roll: a plain spin with nothing lit, then as it slows it moves to three
+         * countries in turn, each lit in the middle. The last one is the winner.
+         */
+        roll(candidates, winner) {
+            this.rolling = true;
+            this.container.classList.add('is-rolling');
+            const pool = candidates.filter(c => this.has(c));
+            const stops = Globe.rollStops(pool, winner, c => -this.rotationFor(c)[0]);
+
+            let at = this.rotation, duration = 0;
+            const legs = stops.map((code, i) => {
+                const [lambda, phi] = this.rotationFor(code) || at;
+                let turn = (at[0] - lambda + 720) % 360;
+                if (i === 0) turn += turn < 180 ? 1080 : 720;    // the spin itself: 2.5 to 3.5 turns
+                const from = at, start = duration;
+                at = [from[0] - turn, phi];
+                duration += i === 0 ? 3400 : 950 + 150 * i;
+                return { code, from, to: at, start, end: duration };
+            });
+
+            let lit = null;
+            const light = code => {
+                if (code === lit) return;
+                if (lit) this.restoreState(lit);
+                lit = code;
+                this.setState(code, 'lit');
+            };
+            const mix = (from, to, k) => from + (to - from) * k;
+            const path = t => {
+                const now = clamp(t, 0, 1) * duration;
+                const i = legs.findIndex(l => now <= l.end), leg = legs[i];
+                const p = (now - leg.start) / (leg.end - leg.start);
+                if (i === 0) {
+                    // Spin at a neutral tilt, only turning towards the first country near the end.
+                    if (p >= 0.85) light(leg.code);
+                    const tilt = mix(leg.from[1], -20, easeInOut(Math.min(1, p / 0.5)));
+                    return [mix(leg.from[0], leg.to[0], 1 - (1 - p) ** 3), mix(tilt, leg.to[1], easeInOut(clamp((p - 0.65) / 0.35, 0, 1)))];
+                }
+                light(p >= 0.5 ? leg.code : legs[i - 1].code);
+                return [mix(leg.from[0], leg.to[0], easeInOut(p)), mix(leg.from[1], leg.to[1], easeInOut(p))];
+            };
+
+            return this.animateTo({ zoom: 1, duration, path }).then(() => {
+                this.rolling = false;
+                this.container.classList.remove('is-rolling');
+                if (lit) this.restoreState(lit);
+                this.setState(winner, 'selected');
+            });
         }
 
         // --- gestures: drag to rotate, pinch/wheel to zoom, tap to select ---
@@ -404,7 +420,7 @@
             };
 
             el.addEventListener('pointerdown', e => {
-                if (this.rollTimer) return;
+                if (this.rolling) return;
                 this.cancelAnimation();
                 pointers.set(e.pointerId, local(e));
                 try { el.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events have no active pointer */ }
@@ -450,7 +466,7 @@
                 pointers.delete(e.pointerId);
                 if (pointers.size === 0) { g.dragging = false; g.last = null; g.pinchDist = 0; this.setMoving(false); }
                 else if (pointers.size === 1) { g.last = [...pointers.values()][0]; g.pinchDist = 0; }
-                if (wasTap && e.type === 'pointerup' && this.opts.onSelect && !this.rollTimer) {
+                if (wasTap && e.type === 'pointerup' && this.opts.onSelect && !this.rolling) {
                     const code = this.codeAt(p.x, p.y);
                     if (code) this.opts.onSelect(code);
                 }
@@ -463,7 +479,7 @@
             });
 
             el.addEventListener('wheel', e => {
-                if (this.rollTimer) return;
+                if (this.rolling) return;
                 e.preventDefault();
                 this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015));
                 if (pointers.size === 0) this.setMoving(false);   // back to full sharpness if this cut an animation short
