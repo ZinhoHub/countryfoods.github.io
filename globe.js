@@ -366,7 +366,7 @@
             const legs = stops.map((code, i) => {
                 const [lambda, phi] = this.rotationFor(code) || at;
                 let turn = (at[0] - lambda + 720) % 360;
-                if (i === 0) turn += turn < 180 ? 720 : 360;     // the spin itself: 1.5 to 2.5 turns
+                if (i === 0) turn += turn < 180 ? 1080 : 720;    // the spin itself: 2.5 to 3.5 turns
                 const from = at, start = duration;
                 at = [from[0] - turn, phi];
                 duration += i === 0 ? 3400 : 950 + 150 * i;
@@ -389,7 +389,7 @@
                     // Spin at a neutral tilt, only turning towards the first country near the end.
                     if (p >= 0.85) light(leg.code);
                     const tilt = mix(leg.from[1], -20, easeInOut(Math.min(1, p / 0.5)));
-                    return [mix(leg.from[0], leg.to[0], 1 - (1 - p) ** 2), mix(tilt, leg.to[1], easeInOut(clamp((p - 0.65) / 0.35, 0, 1)))];
+                    return [mix(leg.from[0], leg.to[0], 1 - (1 - p) ** 3), mix(tilt, leg.to[1], easeInOut(clamp((p - 0.65) / 0.35, 0, 1)))];
                 }
                 light(p >= 0.5 ? leg.code : legs[i - 1].code);
                 return [mix(leg.from[0], leg.to[0], easeInOut(p)), mix(leg.from[1], leg.to[1], easeInOut(p))];
