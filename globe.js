@@ -87,7 +87,7 @@
             this.colors = {
                 water: v('--map-water'), land: v('--map-land'), landHover: v('--map-land-hover'),
                 stroke: v('--map-stroke'), border: v('--border-strong'),
-                explored: v('--green'), spun: v('--amber'), lit: v('--accent'), selected: v('--accent'),
+                explored: v('--eaten'), spun: v('--picked'), lit: v('--lit'), selected: v('--lit'),
                 selectedStroke: v('--accent-contrast'), grid: v('--text-3'),
                 dark: document.documentElement.getAttribute('data-theme') === 'dark'
             };
@@ -172,7 +172,9 @@
                 if (state === 'selected') { selected.push(f); continue; }
                 ctx.beginPath(); this.path(f);
                 ctx.fillStyle = this.fillFor(state, f.code);
-                ctx.fill(); ctx.stroke();
+                // Eaten countries glow like lit windows; skipped while moving to keep phones smooth.
+                if (state === 'explored' && !this.moving) { ctx.shadowColor = colors.explored; ctx.shadowBlur = 14 * this.dpr; }
+                ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
             }
             for (const f of selected) {
                 ctx.beginPath(); this.path(f);

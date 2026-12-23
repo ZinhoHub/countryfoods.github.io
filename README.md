@@ -6,8 +6,8 @@ Live site: https://countryfoods-github-io.vercel.app
 
 ## How it works
 
-- `index.html`, `styles.css`, `script.js` — the site. No build step.
-- `api/restaurants.js` — restaurant suggestions for a country's cuisine in London. Served from `data/restaurants.json`, a snapshot built from OpenStreetMap by `node scripts/build-snapshot.js` (one bulk Overpass query, then matched locally; re-run it every month or two and commit). Live Overpass is only used once the snapshot is over 45 days old, with Redis caching; the regional fallbacks always come from the snapshot. `lib/cuisines.js` maps countries to cuisine terms and regional fallbacks; `lib/overpass.js` has the city bounding box.
+- `index.html`, `styles.css`, `script.js` — the site. No build step. Fonts are in `vendor/fonts/`.
+- `api/restaurants.js` — restaurant suggestions for a country's cuisine in London. Served from `data/restaurants.json`, a snapshot built from OpenStreetMap by `node scripts/build-snapshot.js` (one bulk Overpass query, then matched locally; re-run it every month or two and commit). Live Overpass is only used once the snapshot is over 45 days old, with Redis caching; the regional fallbacks always come from the snapshot. `lib/cuisines.js` maps countries to cuisine terms (matched as whole words) and regional fallbacks, closest first; `lib/overpass.js` has the city bounding box.
 - `api/picks.js` — the group's picked-but-unreviewed countries (Redis set).
 - `globe.js` — the Explore globe: an orthographic projection drawn on a canvas with d3-geo (vendored in `vendor/`), using Natural Earth 110m shapes from `data/countries-110m.json` (`data/iso-numeric.json` maps its numeric ids to ISO codes). Handles the spin/ignite roll, zoom-to-country, drag/pinch/wheel and tap selection. Microstates without a shape are markers at their capital.
 - `map.js` — the flat world map used on the Stats tab (inline SVG from the jsvectormap `world` path data, vendored as `vendor/world-map.js`), with zoom/pan.

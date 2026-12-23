@@ -10,7 +10,7 @@
 
 const { redis, configured, cleanText } = require('../lib/redis');
 const { CUISINES } = require('../lib/cuisines');
-const { CITY, TOTAL_BUDGET_MS, buildQuery, queryOverpass, normalise, searchUrlFor } = require('../lib/overpass');
+const { CITY, TOTAL_BUDGET_MS, buildQuery, queryOverpass, normalise, searchUrlFor, servesCuisine, cleanWebsite } = require('../lib/overpass');
 const snapshot = require('../data/restaurants.json');
 
 const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
@@ -24,7 +24,11 @@ function fromSnapshot(country) {
 }
 
 // Live and cached lookups only hold direct matches, so thin ones borrow the snapshot's regional list.
-function withRegional(payload) {
+// Lookups cached before the matching got stricter are checked again here.
+function withRegional(stored) {
+    const payload = { ...stored, results: stored.results
+        .filter(r => servesCuisine(CUISINES[stored.country], r.name, r.cuisine.join(';')))
+        .map(r => ({ ...r, website: cleanWebsite(r.website) })) };
     const entry = snapshot.countries && snapshot.countries[payload.country];
     if (payload.results.length >= 3 || !entry || !entry.regional) return payload;
     const seen = new Set(payload.results.map(r => r.name.toLowerCase()));
@@ -55,7 +59,8 @@ module.exports = async (req, res) => {
     }
 
     try {
-        const results = normalise(await queryOverpass(buildQuery(terms), cached || snap ? 12000 : TOTAL_BUDGET_MS));
+        const found = await queryOverpass(buildQuery(terms), cached || snap ? 12000 : TOTAL_BUDGET_MS);
+        const results = normalise(found.filter(el => servesCuisine(terms, el.tags?.name || '', el.tags?.cuisine)));
         const payload = { country, city: CITY.name, terms, results, searchUrl: searchUrlFor(country), source: 'OpenStreetMap', fetchedAt: Date.now() };
         if (configured) {
             try { await redis('SET', cacheKey, JSON.stringify(payload)); } catch (_) { /* ignore */ }

@@ -3,13 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0f1117">
+    <meta name="theme-color" content="#13251e">
     <title>Global Eats</title>
-    <meta name="description" content="A shared food challenge: pick a country on the map, eat its cuisine, rate it together.">
+    <meta name="description" content="Spin the globe, get a country, and find somewhere in London that cooks it.">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
 
     <!-- world-map.js (jsvectormap 1.7.1, MIT) registers its path data through jsVectorMap.addMap; we only need the data, not the library. -->
     <script>window.MAP_DATA = {}; window.jsVectorMap = { addMap: (name, data) => { window.MAP_DATA[name] = data; } };</script>
@@ -20,117 +18,120 @@
 <body>
     <header class="topbar">
         <div class="brand">
-            <span class="brand-mark" aria-hidden="true">🌍</span>
-            <div>
-                <div class="brand-name">Global Eats</div>
-                <div class="brand-sub">196 countries · one table</div>
-            </div>
+            <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="20" cy="20" r="12" fill="currentColor"/><path d="M8 20h24M20 8c4 4 5 8 5 12s-1 8-5 12c-4-4-5-8-5-12s1-8 5-12z" fill="none" stroke="var(--bg)" stroke-width="1.6"/></svg>
+            <div class="brand-name">Global Eats</div>
         </div>
+        <nav class="tabs" role="tablist" aria-label="Sections">
+            <button id="tab-explore" class="tab active" role="tab" aria-selected="true"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.6 6 3.6 9s-.6 6-3.6 9c-3-3-3.6-6-3.6-9S9 6 12 3z"/></svg><span>Explore</span></button>
+            <button id="tab-review" class="tab" role="tab" aria-selected="false"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.500a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.500l3 3"/></svg><span>Review</span></button>
+            <button id="tab-logs" class="tab" role="tab" aria-selected="false"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span>Logs</span></button>
+            <button id="tab-rankings" class="tab" role="tab" aria-selected="false"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.500c0 3 1.5 4.5 4 4.500M16 6h3.500c0 3-1.5 4.5-4 4.500M12 13v4M8.5 20h7M12 17c-1.5 0-2.5 1-2.5 3M12 17c1.5 0 2.5 1 2.5 3"/></svg><span>Rankings</span></button>
+            <button id="tab-stats" class="tab" role="tab" aria-selected="false"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Stats</span></button>
+        </nav>
         <div class="topbar-actions">
             <button id="sync-status" class="sync-status" type="button" title="">Connecting…</button>
-            <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme">
-                <span class="theme-icon theme-icon-light" aria-hidden="true">☀️</span>
-                <span class="theme-icon theme-icon-dark" aria-hidden="true">🌙</span>
+            <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch between day and evening colours">
+                <svg class="theme-icon-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.600l1.4 1.400M17 17l1.4 1.400M18.4 5.600L17 7M7 17l-1.4 1.4"/></svg>
+                <svg class="theme-icon-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"/></svg>
             </button>
         </div>
     </header>
-
-    <section class="progress" aria-label="World exploration progress">
-        <div class="progress-row">
-            <span class="progress-label">World explored</span>
-            <span id="progress-percent" class="progress-count">0 / 196</span>
-        </div>
-        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
-    </section>
-
-    <nav class="tabs" role="tablist" aria-label="Sections">
-        <button id="tab-explore" class="tab active" role="tab" aria-selected="true"><span class="tab-icon">🗺️</span><span class="tab-label">Explore</span></button>
-        <button id="tab-review" class="tab" role="tab" aria-selected="false"><span class="tab-icon">✍️</span><span class="tab-label">Review</span></button>
-        <button id="tab-logs" class="tab" role="tab" aria-selected="false"><span class="tab-icon">📖</span><span class="tab-label">Logs</span></button>
-        <button id="tab-rankings" class="tab" role="tab" aria-selected="false"><span class="tab-icon">🏆</span><span class="tab-label">Rankings</span></button>
-        <button id="tab-stats" class="tab" role="tab" aria-selected="false"><span class="tab-icon">📊</span><span class="tab-label">Stats</span></button>
-    </nav>
 
     <main class="content">
 
         <!-- EXPLORE -->
         <section id="explore-section" class="panel explore-layout">
             <div class="explore-main">
-                <div class="map-card globe-card">
+                <div class="globe-card">
                     <div id="explore-map" class="globe-stage" aria-label="Globe country selector"></div>
-                    <button id="btn-pick-mobile" class="btn btn-primary globe-pick" type="button">
-                        <span class="btn-icon">🎲</span> Pick a country
-                    </button>
+                    <button id="btn-pick-mobile" class="btn btn-primary btn-lg globe-pick" type="button">Pick a country</button>
                     <div class="map-legend" aria-hidden="true">
-                        <span><i class="dot dot-explored"></i>Explored</span>
+                        <span><i class="dot dot-explored"></i>Eaten</span>
                         <span><i class="dot dot-spun"></i>Picked, not reviewed</span>
                         <span><i class="dot dot-available"></i>Up for grabs</span>
                     </div>
                 </div>
             </div>
+
             <div class="explore-side">
+                <div id="explore-actions" class="explore-actions">
+                    <h1 class="hero-title">Where are we eating next?</h1>
+                    <p class="hero-sub">Spin the globe, get a country, and find somewhere in London that cooks it.</p>
+                    <button id="btn-pick" class="btn btn-primary btn-lg" type="button">Pick a country</button>
+                    <p class="explore-hint">Or tap a country on the globe to choose it yourself.</p>
+                </div>
 
-            <div id="result-card" class="result-card hidden" aria-live="polite">
-                <img id="result-flag" class="result-flag" src="" alt="">
-                <div class="result-body">
-                    <div class="eyebrow">Next stop</div>
-                    <h2 id="result-name" class="result-name">Country</h2>
-                    <div id="result-meta" class="result-meta"></div>
-                </div>
-                <div class="result-actions">
-                    <button id="btn-review-now" class="btn btn-primary" type="button">Review it</button>
-                    <button id="btn-again" class="btn btn-secondary" type="button">Pick again</button>
-                </div>
-                <div id="result-places" class="places"></div>
-            </div>
-            <div id="explore-actions" class="explore-actions">
-                <div class="explore-intro">
-                    <h2 class="panel-title">Where next?</h2>
-                    <p class="card-sub">Spin for a random country you haven't eaten yet.</p>
-                </div>
-                <button id="btn-pick" class="btn btn-primary btn-lg" type="button">
-                    <span class="btn-icon">🎲</span> Pick a country
-                </button>
-                <p class="explore-hint">Or spin the globe and tap a country to choose it yourself.</p>
-            </div>
-
-            <div id="up-next" class="up-next hidden">
-                <div class="up-next-head">
-                    <div>
-                        <h2 class="panel-title">Up next</h2>
+                <div id="result-card" class="card result-card hidden" aria-live="polite">
+                    <div class="result-top">
+                        <img id="result-flag" class="result-flag" src="" alt="">
+                        <div>
+                            <h2 id="result-name" class="result-name">Country</h2>
+                            <div id="result-meta" class="result-meta"></div>
+                        </div>
                     </div>
-                    <button id="btn-reset" class="btn btn-link" type="button">Clear all</button>
+                    <div class="result-actions">
+                        <button id="btn-review-now" class="btn btn-primary" type="button">Review it</button>
+                        <button id="btn-again" class="btn btn-secondary" type="button">Pick again</button>
+                    </div>
+                    <div id="result-places" class="places"></div>
                 </div>
-                <div id="up-next-list" class="up-next-list"></div>
+
+                <div class="progress">
+                    <div class="progress-row">
+                        <span>Countries eaten</span>
+                        <span id="progress-percent" class="progress-count">0 of 196</span>
+                    </div>
+                    <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+                </div>
+
+                <div id="up-next" class="up-next hidden">
+                    <div class="up-next-head">
+                        <h2 class="section-title">Up next</h2>
+                        <button id="btn-reset" class="btn btn-link" type="button">Clear all</button>
+                    </div>
+                    <div id="up-next-list"></div>
+                </div>
             </div>
+
+            <div id="latest" class="latest hidden">
+                <h2 class="section-title">Latest meals</h2>
+                <div id="latest-list" class="latest-list"></div>
             </div>
         </section>
 
         <!-- REVIEW -->
         <section id="review-section" class="panel hidden">
             <form id="review-form" class="card form" autocomplete="off" novalidate>
-                <div class="form-head">
-                    <h2 id="form-title" class="card-title">Add a review</h2>
-                </div>
+                <h2 id="form-title" class="form-title">Add a review</h2>
 
-                <div class="field">
-                    <label for="log-country">Country</label>
-                    <input type="text" id="log-country" list="country-options" placeholder="Start typing…" required>
-                    <datalist id="country-options"></datalist>
-                </div>
-
-                <div class="field-row">
+                <div class="form-col">
                     <div class="field">
-                        <label for="log-date">Date visited</label>
-                        <input type="date" id="log-date">
+                        <label for="log-country">Country</label>
+                        <input type="text" id="log-country" list="country-options" placeholder="Start typing…" required>
+                        <datalist id="country-options"></datalist>
                     </div>
                     <div class="field">
                         <label for="log-restaurant">Restaurant</label>
                         <input type="text" id="log-restaurant" placeholder="e.g. Din Tai Fung">
                     </div>
+                    <div class="field">
+                        <label for="log-date">Date visited</label>
+                        <input type="date" id="log-date">
+                    </div>
+                    <div class="field">
+                        <label for="log-notes">Notes</label>
+                        <textarea id="log-notes" rows="3" placeholder="Best dish? Anything to remember?"></textarea>
+                    </div>
                 </div>
 
-                <div class="ratings">
+                <div class="form-col">
+                    <div id="overall-box" class="overall">
+                        <span id="overall-score" class="overall-value">5.0</span>
+                        <div>
+                            <span class="overall-label">Overall score</span>
+                            <span class="overall-note">Food counts for 60%, service 30% and vibe 10%.</span>
+                        </div>
+                    </div>
                     <div class="rating">
                         <div class="rating-head"><span>Food</span><output id="val-food">5.0</output></div>
                         <input type="range" id="rate-food" min="1" max="10" step="0.5" value="5" aria-label="Food score">
@@ -145,20 +146,9 @@
                     </div>
                 </div>
 
-                <div id="overall-box" class="overall">
-                    <span class="overall-label">Overall score</span>
-                    <span class="overall-value"><span id="overall-score">5.0</span><small>/10</small></span>
-                    <span class="overall-note">Food 60% · Service 30% · Vibe 10%</span>
-                </div>
-
-                <div class="field">
-                    <label for="log-notes">Notes</label>
-                    <textarea id="log-notes" rows="3" placeholder="Best dish? Anything to remember?"></textarea>
-                </div>
-
                 <div class="form-actions">
                     <button id="btn-save-log" class="btn btn-primary btn-lg" type="submit">Save review</button>
-                    <button id="btn-cancel-edit" class="btn btn-secondary hidden" type="button">Cancel</button>
+                    <button id="btn-cancel-edit" class="btn btn-secondary btn-lg hidden" type="button">Cancel</button>
                 </div>
             </form>
         </section>
@@ -173,7 +163,7 @@
                     <button class="seg" id="sort-continent" type="button" onclick="renderDiary('continent')">Continent</button>
                 </div>
             </div>
-            <div id="diary-display" class="card-grid"></div>
+            <div id="diary-display" class="diary"></div>
         </section>
 
         <!-- RANKINGS -->
@@ -187,7 +177,7 @@
                     <button class="seg" type="button" onclick="updateRank('vibe')">Vibe</button>
                 </div>
             </div>
-            <div id="rankings-list" class="rank-list"></div>
+            <div id="rankings-list" class="card menu"></div>
         </section>
 
         <!-- STATS -->
@@ -196,30 +186,26 @@
                 <h2 class="panel-title">Stats</h2>
             </div>
 
-            <div class="stats-grid">
-                <div class="card stat">
+            <div class="card stats-grid">
+                <div class="stat">
                     <div class="stat-label">Average score</div>
                     <div id="stat-avg-rating" class="stat-value">0.0</div>
-                    <div class="stat-sub">across every meal</div>
                 </div>
-                <div class="card stat">
+                <div class="stat">
                     <div class="stat-label">Meals logged</div>
                     <div id="stat-meals" class="stat-value">0</div>
-                    <div class="stat-sub">reviews so far</div>
                 </div>
-                <div class="card stat">
+                <div class="stat">
                     <div class="stat-label">Best continent</div>
                     <div id="stat-best-continent" class="stat-value stat-value-sm">–</div>
-                    <div class="stat-sub">highest average</div>
                 </div>
-                <div class="card stat">
+                <div class="stat">
                     <div class="stat-label">Most visited</div>
                     <div id="stat-most-visited" class="stat-value stat-value-sm">–</div>
-                    <div class="stat-sub">favourite region</div>
                 </div>
             </div>
 
-            <div class="map-card map-card-compact">
+            <div class="card map-card">
                 <div id="stats-map" class="map-stage" aria-label="Map of explored countries"></div>
             </div>
 

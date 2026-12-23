@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { CUISINES, REGIONS } = require('../lib/cuisines');
-const { CITY, MIRRORS, normalise, cuisineMatcher } = require('../lib/overpass');
+const { CITY, MIRRORS, normalise, servesCuisine, regionalFor } = require('../lib/overpass');
 
 const OUT = path.join(__dirname, '..', 'data', 'restaurants.json');
 const QUERY = `[out:json][timeout:240][maxsize:536870912];
@@ -45,20 +45,18 @@ async function download() {
     const source = process.argv[2];
     const elements = source ? JSON.parse(fs.readFileSync(source, 'utf8')).elements : await download();
 
+    const places = normalise(elements, Infinity);
     const snapshot = { generatedAt: Date.now(), city: CITY.name, source: 'OpenStreetMap', countries: {} };
     let empty = 0;
     let withRegional = 0;
     for (const country of Object.keys(CUISINES)) {
-        const matches = cuisineMatcher(CUISINES[country]);
-        const results = normalise(elements.filter(el => matches(el.tags || {})));
+        const results = places.filter(p => servesCuisine(CUISINES[country], p.name, p.cuisine.join(';'))).slice(0, 8);
         const entry = { results, fetchedAt: snapshot.generatedAt };
 
         // Thin direct coverage: add the nearest regional cuisine so there's still somewhere to go.
         if (results.length < 3 && REGIONS[country]) {
-            const regional = cuisineMatcher(REGIONS[country]);
-            const seen = new Set(results.map(r => r.name.toLowerCase()));
-            const extra = normalise(elements.filter(el => regional(el.tags || {}) && !seen.has((el.tags.name || '').toLowerCase())));
-            if (extra.length) { entry.regional = { terms: REGIONS[country], results: extra }; withRegional++; }
+            const regional = regionalFor(REGIONS[country], places.filter(p => !results.includes(p)));
+            if (regional) { entry.regional = regional; withRegional++; }
         }
         snapshot.countries[country] = entry;
         if (results.length === 0 && !entry.regional) empty++;

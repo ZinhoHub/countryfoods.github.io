@@ -70,7 +70,6 @@ const countriesFull = [
 
 const byCode = Object.fromEntries(countriesFull.map(c => [c.code, c]));
 const byName = Object.fromEntries(countriesFull.map(c => [c.name.toLowerCase(), c]));
-const CONTINENT_EMOJI = { Africa: '🌍', Americas: '🌎', Asia: '🌏', Europe: '🏰', Oceania: '🌊', Other: '🌐' };
 
 // --- STATE ---
 // Everyone's own reviews and picks live in this browser's localStorage. Once someone has entered
@@ -122,6 +121,8 @@ function formatDate(value) {
 }
 
 const grade = score => score >= 8 ? 'good' : score >= 5 ? 'ok' : 'bad';
+const plate = e => e.unrated ? '<span class="plate muted">Unrated</span>' : `<span class="plate ${grade(e.overall || 0)}">${(e.overall || 0).toFixed(1)}</span>`;
+const byNewest = (a, b) => (parseDate(b.date) - parseDate(a.date)) || (b.createdAt || '').localeCompare(a.createdAt || '');
 
 let toastTimer = null;
 function showToast(message, isError = false) {
@@ -139,11 +140,11 @@ function setSyncStatus() {
         el.innerHTML = groupReachable
             ? '<span class="sync-long">Shared with the group</span><span class="sync-short">Shared</span>'
             : "<span class=\"sync-long\">Can't reach the group</span><span class=\"sync-short\">Offline</span>";
-        el.className = `sync-status ${groupReachable ? 'online' : 'offline'}`;
+        el.className = `sync-status ${groupReachable ? 'online' : 'trouble'}`;
         el.title = 'Reviews and picks are shared with everyone in the group.';
     } else {
-        el.innerHTML = '<span class="sync-long">On this device · Enter group code</span><span class="sync-short">Group code</span>';
-        el.className = 'sync-status offline';
+        el.innerHTML = '<span class="sync-long">Enter group code</span><span class="sync-short">Group code</span>';
+        el.className = 'sync-status';
         el.title = 'Your reviews and picks are saved in this browser only.';
     }
 }
@@ -353,6 +354,17 @@ function refreshDerived() {
     updateProgressBar(explored.size);
     paintMaps(explored);
     renderUpNext(explored);
+    renderLatest();
+}
+
+function renderLatest() {
+    const latest = [...diary].sort(byNewest).slice(0, 3);
+    $('latest').classList.toggle('hidden', latest.length === 0);
+    $('latest-list').innerHTML = latest.map(e => `
+        <article class="latest-meal">
+            ${plate(e)}
+            <div><h3>${escapeHtml(e.country)}</h3><p>${escapeHtml(e.restaurant)}${e.notes ? `. ${escapeHtml(e.notes)}` : ''}</p></div>
+        </article>`).join('');
 }
 
 // --- UP NEXT (picked, not yet reviewed) ---
@@ -366,10 +378,7 @@ function renderUpNext(explored = exploredCodes()) {
         <div class="up-next-card" data-code="${c.code}">
             <button class="up-next-main" type="button" onclick="focusPick('${c.code}')" aria-label="Show ${escapeHtml(c.name)} on the map">
                 <img class="flag" src="${flagUrl(c.code)}" alt="" loading="lazy">
-                <span class="up-next-text">
-                    <span class="up-next-name">${escapeHtml(c.name)}</span>
-                    <span class="up-next-meta">${CONTINENT_EMOJI[c.continent] || ''} ${c.continent}</span>
-                </span>
+                <span class="up-next-name">${escapeHtml(c.name)}</span>
             </button>
             <div class="up-next-actions">
                 <button class="chip-btn" type="button" onclick="reviewPick('${c.code}')">Review</button>
@@ -427,7 +436,7 @@ function exploreTooltip(code, event) {
     const country = code && byCode[code];
     if (!country || picking) return hideTooltip();
     const explored = exploredCodes();
-    const state = explored.has(code) ? 'Explored' : picks.includes(country.name) ? 'Picked · waiting for a review' : 'Up for grabs';
+    const state = explored.has(code) ? 'Eaten' : picks.includes(country.name) ? 'Picked, waiting for a review' : 'Up for grabs';
     tooltip.innerHTML = `<div class="map-tooltip-name">${escapeHtml(country.name)}</div><div class="map-tooltip-sub">${state}</div>`;
     tooltip.classList.remove('hidden');
     positionTooltip(event);
@@ -444,7 +453,7 @@ function statsTooltip(code, event) {
         html += entries.map(e => `
             <div class="map-tooltip-entry">
                 <span><b>${escapeHtml(e.restaurant)}</b><br><span class="map-tooltip-sub">${formatDate(e.date)}</span></span>
-                ${e.unrated ? '<span class="score-pill muted">Unrated</span>' : `<span class="score-pill ${grade(e.overall)}">${(e.overall ?? 0).toFixed(1)}</span>`}
+                ${plate(e)}
             </div>`).join('');
     }
     tooltip.innerHTML = html;
@@ -460,7 +469,7 @@ const exploreMap = new Globe($('explore-map'), {
         if (picking || !byCode[code]) return;
         if (!available.some(c => c.code === code)) {
             const country = byCode[code];
-            showToast(exploredCodes().has(code) ? `${country.name} is already explored` : `${country.name} is already picked`);
+            showToast(exploredCodes().has(code) ? `${country.name} is already eaten` : `${country.name} is already picked`);
             return;
         }
         choose(code, { animate: false });
@@ -489,13 +498,13 @@ function paintMaps(explored = exploredCodes()) {
 // --- EXPLORE FLOW ---
 function updateProgressBar(completed) {
     const total = countriesFull.length;
-    $('progress-percent').textContent = `${completed} / ${total}`;
+    $('progress-percent').textContent = `${completed} of ${total}`;
     $('progress-fill').style.width = `${(completed / total) * 100}%`;
 }
 
 async function pickRandom() {
     if (picking) return;
-    if (available.length === 0) return showToast('Every country has been picked or explored!');
+    if (available.length === 0) return showToast('Every country has been picked or eaten!');
     const winner = available[Math.floor(Math.random() * available.length)];
     await choose(winner.code, { animate: true });
 }
@@ -541,7 +550,7 @@ async function loadRestaurants(country) {
     if (placesCache[country.name]) return render(placesCache[country.name]);
 
     box.innerHTML = `
-        <div class="places-head"><span class="eyebrow">Where to eat it in London</span></div>
+        <div class="places-head"><h3 class="places-title">Where to eat it in London</h3></div>
         <div class="places-loading"><span class="spinner"></span> Looking for ${escapeHtml(country.name)} spots…</div>`;
     try {
         const res = await fetch(`/api/restaurants?country=${encodeURIComponent(country.name)}`);
@@ -554,34 +563,35 @@ async function loadRestaurants(country) {
     }
 }
 
+const label = t => t.replace(/(?<!\p{L})\p{L}/gu, ch => ch.toUpperCase());
+
 function renderPlaces(country, data) {
     const results = data.results || [];
     const head = `<div class="places-head">
-        <span class="eyebrow">Where to eat it in London</span>
-        <a class="places-more" href="${data.searchUrl}" target="_blank" rel="noopener">Search Google Maps ↗</a>
+        <h3 class="places-title">Where to eat it in London</h3>
+        <a class="places-more" href="${data.searchUrl}" target="_blank" rel="noopener">Search Google Maps</a>
     </div>`;
 
     if (data.error) {
-        return head + `<p class="places-empty">Couldn't reach the restaurant directory just now — try the Google Maps search instead.</p>`;
+        return head + `<p class="places-empty">Couldn't reach the restaurant list. Try the Google Maps search instead.</p>`;
     }
 
     const regional = data.regional && data.regional.results && data.regional.results.length ? data.regional : null;
-    const label = t => t.replace(/\b\w/g, ch => ch.toUpperCase());
     let html = head;
 
     if (results.length === 0) {
-        html += `<p class="places-empty">Nothing tagged as ${escapeHtml(data.terms?.[0] || country.name)} on London's map yet${regional ? '' : ' — Google Maps is your best bet'}.</p>`;
+        html += `<p class="places-empty">No ${escapeHtml(label(data.terms?.[0] || country.name))} places listed in London yet.${regional ? '' : ' Try the Google Maps search.'}</p>`;
     } else {
         html += placesList(country, results);
     }
     if (regional) {
         html += `<div class="places-regional">
-            <span class="eyebrow">Closest thing nearby: ${escapeHtml(label(regional.terms[0]))}</span>
+            <h3 class="places-title">Closest thing: ${escapeHtml(regional.terms.map(label).join(', '))}</h3>
             ${placesList(country, regional.results)}
         </div>`;
     }
     const shown = results.length + (regional ? regional.results.length : 0);
-    return html + `<p class="places-source">Listings from OpenStreetMap · ${shown} shown</p>`;
+    return html + `<p class="places-source">${shown} listings from OpenStreetMap</p>`;
 }
 
 function placesList(country, results) {
@@ -589,7 +599,7 @@ function placesList(country, results) {
         <div class="place">
             <div class="place-main">
                 <div class="place-name">${escapeHtml(p.name)}</div>
-                <div class="place-meta">${[p.type, ...p.cuisine.slice(0, 3)].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+                <div class="place-meta">${[p.type, ...p.cuisine.slice(0, 3).map(label)].filter(Boolean).map(escapeHtml).join(', ')}</div>
                 ${p.address ? `<div class="place-address">${escapeHtml(p.address)}</div>` : ''}
             </div>
             <div class="place-actions">
@@ -613,8 +623,7 @@ function showResult(country) {
     $('result-flag').src = flagUrl(country.code, 'w160');
     $('result-flag').alt = `Flag of ${country.name}`;
     $('result-name').textContent = country.name;
-    const explored = exploredCodes().size;
-    $('result-meta').textContent = `${CONTINENT_EMOJI[country.continent] || ''} ${country.continent} · ${explored} of ${countriesFull.length} explored so far`;
+    $('result-meta').textContent = country.continent;
     $('result-card').classList.remove('hidden');
     $('explore-actions').classList.add('hidden');
     $('btn-pick').disabled = false;
@@ -800,7 +809,7 @@ $('review-form').onsubmit = async event => {
             date: $('log-date').value || todayISO()
         });
         await removePick(known.name);
-        showToast(wasEditing ? 'Review updated' : `${known.name} explored!`);
+        showToast(wasEditing ? 'Review updated' : `${known.name} eaten!`);
         resetForm();
         // The picked country is now explored, so the Explore tab goes back to the world view.
         if (currentPick && currentPick.code === known.code) clearPick();
@@ -813,33 +822,24 @@ $('review-form').onsubmit = async event => {
 };
 
 // --- LOGS ---
-function buildCard(item, showContinent) {
+function buildEntry(item) {
     const country = findCountry(item.country);
-    const code = country ? country.code : null;
+    const score = (name, value) => `<span>${name} <b>${(value ?? 0).toFixed(1)}</b></span>`;
     return `
-        <article class="diary-card">
-            <div class="diary-top">
-                <div class="diary-country">
-                    ${code ? `<img class="flag" src="${flagUrl(code)}" alt="" loading="lazy">` : ''}
-                    <div>
-                        <div class="diary-name">${escapeHtml(item.country)}</div>
-                        ${showContinent && country ? `<div class="diary-continent">${country.continent}</div>` : ''}
-                    </div>
+        <article class="entry">
+            ${plate(item)}
+            <div>
+                <div class="entry-head">
+                    <h3 class="entry-name">${escapeHtml(item.country)}</h3>
+                    ${country ? `<img class="flag" src="${flagUrl(country.code)}" alt="" loading="lazy">` : ''}
                 </div>
-                ${item.unrated
-                    ? '<span class="score-pill muted">Unrated</span>'
-                    : `<span class="score-pill ${grade(item.overall || 0)}">${(item.overall || 0).toFixed(1)}</span>`}
+                <p class="entry-where"><b>${escapeHtml(item.restaurant)}</b>, <span class="entry-date">${escapeHtml(formatDate(item.date))}</span></p>
+                ${item.notes ? `<p class="entry-notes">${escapeHtml(item.notes)}</p>` : ''}
+                <div class="entry-scores">${item.unrated
+                    ? '<span>No scores yet. Press Edit to rate this meal.</span>'
+                    : score('Food', item.food) + score('Service', item.service) + score('Vibe', item.vibe)}</div>
             </div>
-            <div class="diary-where"><b>${escapeHtml(item.restaurant)}</b> · ${formatDate(item.date)}</div>
-            ${item.unrated
-                ? '<div class="diary-scores"><span>No scores yet — tap Edit to rate this meal</span></div>'
-                : `<div class="diary-scores">
-                <span title="Food">🍜 ${(item.food ?? 0).toFixed(1)}</span>
-                <span title="Service">🛎️ ${(item.service ?? 0).toFixed(1)}</span>
-                <span title="Vibe">✨ ${(item.vibe ?? 0).toFixed(1)}</span>
-            </div>`}
-            ${item.notes ? `<p class="diary-notes">“${escapeHtml(item.notes)}”</p>` : ''}
-            <div class="diary-actions">
+            <div class="entry-actions">
                 <button class="chip-btn" type="button" onclick="startEdit('${item.id}')">Edit</button>
                 <button class="chip-btn danger" type="button" onclick="confirmDelete('${item.id}')">Delete</button>
             </div>
@@ -864,24 +864,16 @@ window.renderDiary = function (sortBy = 'recent') {
     } else if (sortBy === 'continent') {
         data.sort((a, b) => continentOf(a).localeCompare(continentOf(b)) || a.country.localeCompare(b.country));
     } else {
-        data.sort((a, b) => (parseDate(b.date) - parseDate(a.date)) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        data.sort(byNewest);
     }
 
-    if (sortBy === 'continent') {
-        const groups = {};
-        data.forEach(item => { (groups[continentOf(item)] ||= []).push(item); });
-        container.innerHTML = Object.keys(groups).sort().map(cont => `
-            <div class="continent-group">
-                <div class="continent-group-header">
-                    <span>${CONTINENT_EMOJI[cont] || '🌐'}</span>
-                    <span class="continent-group-name">${cont}</span>
-                    <span class="continent-group-count">${groups[cont].length} ${groups[cont].length === 1 ? 'review' : 'reviews'}</span>
-                </div>
-                <div class="continent-group-cards">${groups[cont].map(item => buildCard(item, false)).join('')}</div>
-            </div>`).join('');
-    } else {
-        container.innerHTML = data.map(item => buildCard(item, true)).join('');
-    }
+    let group = null;
+    container.innerHTML = data.map(item => {
+        const continent = continentOf(item);
+        const heading = sortBy === 'continent' && continent !== group ? `<h2 class="diary-group">${continent}</h2>` : '';
+        group = continent;
+        return heading + buildEntry(item);
+    }).join('');
 };
 
 // --- RANKINGS ---
@@ -894,27 +886,28 @@ window.updateRank = function (category) {
 
     const rated = diary.filter(e => !e.unrated);
     if (rated.length === 0) {
-        div.innerHTML = `<div class="empty">${diary.length ? 'No rated meals yet — add scores from the Logs tab.' : 'Nothing to rank yet.'}</div>`;
+        div.innerHTML = `<div class="empty">${diary.length ? 'No rated meals yet. Add scores from the Logs tab.' : 'Nothing to rank yet.'}</div>`;
         return;
     }
 
     const sorted = rated.sort((a, b) => (b[category] ?? 0) - (a[category] ?? 0));
     div.innerHTML = `
-        <div class="rank-header"><span>#</span><span></span><span>Country</span><span style="text-align:right">${category}</span></div>
-        ${sorted.map((item, i) => {
-            const country = findCountry(item.country);
-            const score = item[category] ?? 0;
-            return `
-                <div class="rank-row ${i < 3 ? `medal-${i + 1}` : ''}">
-                    <span class="rank-pos">${i + 1}</span>
+        <div class="menu-sheet">
+            <h2 class="menu-title">${{ overall: 'Best meals so far', food: 'Best food', service: 'Best service', vibe: 'Best vibe' }[category]}</h2>
+            ${sorted.map((item, i) => {
+                const country = findCountry(item.country);
+                return `
+                <div class="dish">
+                    <span class="dish-pos">${i + 1}</span>
                     ${country ? `<img class="flag" src="${flagUrl(country.code)}" alt="" loading="lazy">` : '<span></span>'}
-                    <div class="rank-main">
-                        <div class="rank-country">${escapeHtml(item.country)}</div>
-                        <div class="rank-restaurant">${escapeHtml(item.restaurant)}</div>
+                    <div>
+                        <div class="dish-line"><span class="dish-name">${escapeHtml(item.country)}</span><span class="dish-dots"></span></div>
+                        <div class="dish-where">${escapeHtml(item.restaurant)}</div>
                     </div>
-                    <span class="rank-score ${grade(score)}">${score.toFixed(1)}</span>
+                    <span class="dish-score">${(item[category] ?? 0).toFixed(1)}</span>
                 </div>`;
-        }).join('')}`;
+            }).join('')}
+        </div>`;
 };
 
 // --- STATS ---
@@ -925,7 +918,7 @@ function updateStats() {
     // Averages only make sense over meals that have actually been scored.
     const rated = diary.filter(e => !e.unrated);
     if (rated.length === 0) {
-        container.innerHTML = `<div class="empty" style="border:none;padding:24px">${diary.length ? 'Rate your meals from the Logs tab to unlock stats.' : 'Start logging to see continent stats.'}</div>`;
+        container.innerHTML = `<div class="empty">${diary.length ? 'Rate your meals from the Logs tab to unlock stats.' : 'Start logging to see continent stats.'}</div>`;
         $('stat-avg-rating').textContent = '–';
         $('stat-best-continent').textContent = '–';
         $('stat-most-visited').textContent = '–';
@@ -948,19 +941,20 @@ function updateStats() {
     $('stat-most-visited').textContent = [...rows].sort((a, b) => b.count - a.count)[0].name;
 
     container.innerHTML = `
-        <h3>Continent leaderboard</h3>
+        <h2>Average score by continent</h2>
         ${rows.map(r => `
             <div class="continent-row">
-                <span class="cont-name">${CONTINENT_EMOJI[r.name] || ''} ${r.name}</span>
+                <span class="cont-name">${r.name}</span>
                 <div class="cont-bar"><div class="cont-bar-fill" style="width:${r.avg * 10}%"></div></div>
-                <span class="cont-avg">${r.avg.toFixed(1)}<span class="cont-count">×${r.count}</span></span>
+                <span class="cont-avg">${r.avg.toFixed(1)}</span>
+                <span class="cont-count">${r.count} meal${r.count === 1 ? '' : 's'}</span>
             </div>`).join('')}`;
 }
 
 // --- THEME ---
 function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#0f1117' : '#f5f6f8');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#13251e' : '#e3ebdc');
 }
 applyTheme(localStorage.getItem('theme') || 'dark');
 $('theme-toggle').onclick = () => {
