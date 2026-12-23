@@ -60,9 +60,10 @@ test('previews leave the shared database alone', async () => {
 });
 
 test('a quiet area is searched wider, and keeps the close places if that fails', async () => {
+    // The world server answers the close search, then every server fails the wide one.
     const close = { elements: [place('Trattoria', 45.758, 4.833, 'italian')] };
     const { status, data, sent } = await lookup(LYON, { live: n => n === 1 ? close : null });
-    assert.match(sent.map[1], /around:40000/);
+    assert.match(sent.map[1], /around:25000/);
     assert.equal(status, 200);
     assert.equal(data.countries.Italy.results.length, 1);
 });
@@ -94,6 +95,13 @@ test('anything that is not a spot on Earth is refused', async () => {
         assert.equal((await lookup(body)).status, 400);
     }
     assert.equal((await lookup(LYON, { method: 'GET' })).status, 405);
+});
+
+test('a spot between two continents is looked up on both', async () => {
+    const TUNIS = { lat: 36.8, lon: 10.18 };   // also inside the box for Europe
+    const elements = [place('Dar Zarrouk', 36.81, 10.18, 'tunisian')];
+    const { data } = await lookup(TUNIS, { live: n => n === 1 ? null : { elements: n === 2 ? [] : elements } });
+    assert.equal(data.countries.Tunisia.results.length, 1);
 });
 
 test('servers that exclude websites are never used', () => {

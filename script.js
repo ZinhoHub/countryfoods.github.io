@@ -553,10 +553,18 @@ function kmBetween(a, b) {
     return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+function showPlace() {
+    if (!here) return;
+    $('hero-place-name').textContent = `Eating ${near()}.`;
+    $('btn-hero-place').textContent = 'Change place';
+}
+showPlace();
+
 function setPlace(place) {
     here = place;
     hereChecked = true;
     writeStored('place', place);
+    showPlace();
 }
 
 const devicePosition = () => new Promise((resolve, reject) => {
@@ -617,7 +625,7 @@ async function useDevice(btn, onError) {
     btn.disabled = true;
     try { usePlace(await devicePosition()); }
     catch (err) {
-        onError(err.code === 1 ? "Your browser didn't share your location. Type a town instead." : "Couldn't find where you are. Type a town instead.");
+        onError(err.code === 1 ? "Your browser didn't share your location. Choose a town or city instead." : "Couldn't find where you are. Choose a town or city instead.");
     } finally { btn.disabled = false; }
 }
 
@@ -684,10 +692,10 @@ async function loadRestaurants(country) {
     if (!here) {
         box.innerHTML = `
             <h3 class="places-title">Where to eat it</h3>
-            <p class="places-empty">Share your location or name a town, and we'll find food from ${escapeHtml(country.name)} nearby.</p>
+            <p class="places-empty">Share your location or choose a city, and we'll find food from ${escapeHtml(country.name)} nearby.</p>
             <div class="place-choices">
                 <button class="btn btn-secondary" type="button" onclick="locateFromCard(this)">Use my location</button>
-                <button class="btn btn-secondary" type="button" onclick="openPlaceDialog()">Type a town</button>
+                <button class="btn btn-secondary" type="button" onclick="openPlaceDialog()">Choose a city</button>
             </div>`;
         return;
     }
