@@ -156,6 +156,8 @@ img { display: block; }
     background: var(--surface-2);
     color: var(--text-2);
     white-space: nowrap;
+    border: 0;
+    cursor: pointer;
 }
 .sync-status::before {
     content: '';
@@ -167,6 +169,13 @@ img { display: block; }
 .sync-status.online::before { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
 .sync-status.offline { background: var(--amber-soft); color: var(--amber); }
 .sync-status.offline::before { background: var(--amber); }
+
+.group-dialog { margin: auto; width: min(400px, calc(100vw - 32px)); color: var(--text); }
+.group-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.group-dialog .field { margin: 16px 0; }
+.group-dialog #btn-group-leave { margin-top: 16px; }
+.group-error { color: var(--red); font-size: 0.88rem; margin: 10px 0; }
+.group-error:empty { display: none; }
 
 /* =========================================================
    Progress

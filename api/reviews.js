@@ -3,6 +3,7 @@
 
 const { randomUUID } = require('crypto');
 const { redis, configured, cleanText, readBody } = require('../lib/redis');
+const { inGroup } = require('../lib/group');
 
 const HASH_KEY = 'globalEats:reviews';
 
@@ -39,6 +40,7 @@ module.exports = async (req, res) => {
     if (!configured) {
         return res.status(503).json({ error: 'Shared storage is not configured yet.' });
     }
+    if (!inGroup(req)) return res.status(401).json({ error: 'Enter the group code first.' });
 
     try {
         switch (req.method) {
