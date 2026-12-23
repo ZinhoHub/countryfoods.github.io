@@ -102,7 +102,7 @@
             this.canvas.width = Math.round(w * this.dpr);
             this.canvas.height = Math.round(h * this.dpr);
             this.canvas.style.width = this.canvas.style.height = '100%';
-            this.baseScale = Math.min(w, h) / 2 - 1;
+            this.baseScale = Math.min(w, h) / 2 - 14;
             this.projection.translate([w / 2, h / 2]);
             this.requestDraw();
         }
@@ -490,7 +490,7 @@
             make('+', 'Zoom in', () => this.animateTo({ zoom: clamp(this.zoom * 1.6, 1, 8), duration: 350 }));
             make('−', 'Zoom out', () => this.animateTo({ zoom: clamp(this.zoom / 1.6, 1, 8), duration: 350 }));
             this.resetButton = make('⤢', 'Show whole globe', () => { this.resetZoom(700); if (this.opts.onReset) this.opts.onReset(); });
-            this.container.closest('.setting').after(wrap);
+            this.container.appendChild(wrap);
             this.updateControls();
         }
 
