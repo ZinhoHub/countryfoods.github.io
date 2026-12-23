@@ -573,49 +573,204 @@ async function choose(code, { animate }) {
     showResult(country);
 }
 
+// --- WHERE THE VISITOR IS ---
+// Kept in this browser only. Restaurant lookups send it rounded to about a kilometre.
+const readStored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } };
+const writeStored = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* full or blocked: it just won't be remembered */ } };
+
+let here = readStored('place');      // { name, lat, lon }, with no name when it came from the device
+let hereChecked = false;
+const near = () => here.name ? `near ${here.name}` : 'near you';
+
+function kmBetween(a, b) {
+    const rad = Math.PI / 180;
+    const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function showPlace() {
+    if (!here) return;
+    $('hero-place-name').textContent = `Eating ${near()}.`;
+    $('btn-hero-place').textContent = 'Change place';
+}
+showPlace();
+
+function setPlace(place) {
+    here = place;
+    hereChecked = true;
+    writeStored('place', place);
+    showPlace();
+}
+
+const devicePosition = () => new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('unsupported'));
+    navigator.geolocation.getCurrentPosition(
+        ({ coords }) => resolve({ name: null, lat: Number(coords.latitude.toFixed(3)), lon: Number(coords.longitude.toFixed(3)) }),
+        reject, { maximumAge: 600000, timeout: 15000 });
+});
+
+// "Near you" goes stale when someone travels. Checked once per visit, and only if it won't prompt again.
+async function recheckPlace() {
+    if (hereChecked || !here || here.name) return;
+    hereChecked = true;
+    try {
+        if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return;
+        const now = await devicePosition();
+        if (kmBetween(here, now) > 1) setPlace(now);
+    } catch (_) { /* keep the last known place */ }
+}
+
+let towns = null;
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[-'’.]/g, ' ').trim();
+async function loadTowns() {
+    if (towns) return;
+    const res = await fetch('data/towns.txt');
+    if (!res.ok) throw new Error('No town list');
+    const countryName = new Intl.DisplayNames(['en'], { type: 'region' });
+    towns = (await res.text()).trim().split('\n').map(line => {
+        const [name, region, code, lat, lon, other] = line.split('|');
+        const country = countryName.of(code);
+        const detail = [region !== name && region, country].filter(Boolean).join(', ');
+        return { name, detail, key: fold(name), other: other && fold(other), rest: fold(`${detail} ${code}`), lat: Number(lat), lon: Number(lon) };
+    });
+}
+
+// "bath", "bath, maine" and "royal leamington" all work. The list is biggest first, so London, UK leads.
+function findTowns(text) {
+    const [name, ...rest] = text.split(',').map(fold);
+    if (name.length < 2) return [];
+    const inArea = t => rest.every(r => ` ${t.rest}`.includes(` ${r}`));
+    const starts = [], inside = [];
+    for (const t of towns) {
+        if (t.key.startsWith(name) || t.other?.startsWith(name)) { if (inArea(t)) starts.push(t); }
+        else if (t.key.includes(` ${name}`) && inArea(t)) inside.push(t);
+    }
+    const exact = t => t.key === name || t.other === name;
+    // An exact name beats a bigger town that merely starts the same way.
+    return [...starts.filter(exact), ...starts.filter(t => !exact(t)), ...inside].slice(0, 6);
+}
+
+function usePlace(place) {
+    setPlace(place);
+    $('place-dialog').close();
+    if (currentPick) loadRestaurants(currentPick);
+}
+
+async function useDevice(btn, onError) {
+    btn.disabled = true;
+    try { usePlace(await devicePosition()); }
+    catch (err) {
+        onError(err.code === 1 ? "Your browser didn't share your location. Choose a town or city instead." : "Couldn't find where you are. Choose a town or city instead.");
+    } finally { btn.disabled = false; }
+}
+
+window.openPlaceDialog = function (message = '') {
+    $('place-error').textContent = message;
+    $('place-town').value = '';
+    $('place-options').innerHTML = '';
+    if (!$('place-dialog').open) $('place-dialog').showModal();
+    loadTowns().then(showTowns, () => { $('place-error').textContent = "Couldn't load the list of towns. Check your connection and try again."; });
+};
+window.locateFromCard = btn => useDevice(btn, openPlaceDialog);
+
+function showTowns() {
+    const text = $('place-town').value;
+    const found = towns ? findTowns(text) : [];
+    $('place-options').innerHTML = found.map((t, i) =>
+        `<button class="place-option" type="submit" value="${i}"><b>${escapeHtml(t.name)}</b> ${escapeHtml(t.detail)}</button>`).join('')
+        || (towns && fold(text).length > 2 ? '<p class="card-sub">No town by that name. Try the nearest bigger one.</p>' : '');
+}
+$('place-town').oninput = showTowns;
+$('place-form').onsubmit = event => {
+    event.preventDefault();
+    const town = towns && findTowns($('place-town').value)[Number(event.submitter?.value) || 0];
+    if (town) usePlace({ name: town.name, lat: town.lat, lon: town.lon });
+};
+$('btn-place-device').onclick = event => useDevice(event.currentTarget, text => { $('place-error').textContent = text; });
+$('btn-place-close').onclick = () => $('place-dialog').close();
+
 // --- RESTAURANT SUGGESTIONS ---
-const placesCache = {};
+// One lookup returns every country near a spot, so it's kept for a week and reused for each pick.
+const NEARBY_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 let placesRequest = 0;
+let nearbyKept = null;   // the same as the stored copy, for browsers that can't store it
+let lookup = null;      // { spot, promise } while one is running
+
+async function nearbyPlaces() {
+    const spot = `${here.lat.toFixed(2)},${here.lon.toFixed(2)}`;
+    const stored = nearbyKept || (nearbyKept = readStored('nearbyPlaces'));
+    const kept = stored && stored.spot === spot ? stored.data : null;
+    if (kept && !kept.saved && Date.now() - kept.fetchedAt < NEARBY_FRESH_MS) return kept;
+    if (!lookup || lookup.spot !== spot) {
+        const [lat, lon] = spot.split(',').map(Number);
+        const promise = fetch('/api/restaurants', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat, lon }) })
+            .then(async res => {
+                if (!res.ok) throw new Error('Lookup failed');
+                const data = await res.json();
+                if (!data.saved) writeStored('nearbyPlaces', nearbyKept = { spot, data });
+                return data;
+            });
+        const mine = lookup = { spot, promise };
+        promise.catch(() => {}).then(() => { if (lookup === mine) lookup = null; });
+    }
+    try { return await lookup.promise; }
+    catch (err) { if (kept) return kept; throw err; }
+}
+
+const mapsSearch = term => `https://www.google.com/maps/search/${encodeURIComponent(`${term} restaurant`)}/@${here.lat},${here.lon},12z`;
 
 async function loadRestaurants(country) {
     const box = $('result-places');
     const requestId = ++placesRequest;
-    const render = data => { if (requestId === placesRequest) box.innerHTML = renderPlaces(country, data); };
+    const current = () => requestId === placesRequest;
 
-    if (placesCache[country.name]) return render(placesCache[country.name]);
-
-    box.innerHTML = `
-        <div class="places-head"><h3 class="places-title">Where to eat it in London</h3></div>
-        <div class="places-loading"><span class="spinner"></span> Looking for ${escapeHtml(country.name)} spots…</div>`;
+    if (!here) {
+        box.innerHTML = `
+            <h3 class="places-title">Where to eat it</h3>
+            <p class="places-empty">Share your location or choose a city, and we'll find food from ${escapeHtml(country.name)} nearby.</p>
+            <div class="place-choices">
+                <button class="btn btn-secondary" type="button" onclick="locateFromCard(this)">Use my location</button>
+                <button class="btn btn-secondary" type="button" onclick="openPlaceDialog()">Choose a city</button>
+            </div>`;
+        return;
+    }
+    const heading = () => `<h3 class="places-title">Where to eat it ${escapeHtml(near())}</h3>`;
+    box.innerHTML = `<div class="places-head">${heading()}</div>
+        <div class="places-loading"><span class="spinner"></span> Looking for ${escapeHtml(country.name)} spots. A new area can take up to a minute.</div>`;
+    await recheckPlace();
+    if (!current()) return;
     try {
-        const res = await fetch(`/api/restaurants?country=${encodeURIComponent(country.name)}`);
-        const data = await res.json();
-        if (!res.ok && !data.searchUrl) throw new Error(data.error || 'Lookup failed');
-        if (res.ok) placesCache[country.name] = data;
-        render(data);
+        const entry = (await nearbyPlaces()).countries[country.name];
+        if (current()) box.innerHTML = renderPlaces(country, entry || { results: [] });
     } catch (err) {
-        render({ error: true, searchUrl: `https://www.google.com/maps/search/${encodeURIComponent(country.name + ' restaurant London')}` });
+        if (current()) box.innerHTML = renderPlaces(country, { error: true });
     }
 }
 
 const label = t => t.replace(/(?<!\p{L})\p{L}/gu, ch => ch.toUpperCase());
 
 function renderPlaces(country, data) {
-    const results = data.results || [];
+    const withKm = list => list.map(p => ({ ...p, km: kmBetween(here, p) }));
+    const results = withKm(data.results || []).sort((a, b) => a.km - b.km).slice(0, 8);
     const head = `<div class="places-head">
-        <h3 class="places-title">Where to eat it in London</h3>
-        <a class="places-more" href="${data.searchUrl}" target="_blank" rel="noopener">Search Google Maps</a>
+        <h3 class="places-title">Where to eat it ${escapeHtml(near())}</h3>
+        <button class="chip-btn accent" type="button" onclick="openPlaceDialog()">Change place</button>
     </div>`;
+    const searchMaps = `<a class="places-more" href="${mapsSearch(data.terms?.[0] || country.name)}" target="_blank" rel="noopener">Search Google Maps</a>`;
 
     if (data.error) {
-        return head + `<p class="places-empty">Couldn't reach the restaurant list. Try the Google Maps search instead.</p>`;
+        return head + `<p class="places-empty">The free map service we use is busy right now.</p>
+            <div class="place-choices">
+                <button class="btn btn-secondary" type="button" onclick="retryPlaces()">Try again</button>
+                <a class="btn btn-secondary" href="${mapsSearch(country.name)}" target="_blank" rel="noopener">Search Google Maps</a>
+            </div>`;
     }
 
-    const regional = data.regional && data.regional.results && data.regional.results.length ? data.regional : null;
+    const regional = data.regional && data.regional.results && data.regional.results.length ? { ...data.regional, results: withKm(data.regional.results) } : null;
     let html = head;
 
     if (results.length === 0) {
-        html += `<p class="places-empty">No ${escapeHtml(label(data.terms?.[0] || country.name))} places listed in London yet.${regional ? '' : ' Try the Google Maps search.'}</p>`;
+        html += `<p class="places-empty">No ${escapeHtml(label(data.terms?.[0] || country.name))} places listed ${escapeHtml(near())}.</p>`;
     } else {
         html += placesList(country, results);
     }
@@ -626,14 +781,15 @@ function renderPlaces(country, data) {
         </div>`;
     }
     const shown = results.length + (regional ? regional.results.length : 0);
-    return html + `<p class="places-source">${shown} listings from OpenStreetMap</p>`;
+    return html + `<p class="places-source">${searchMaps}</p>
+        <p class="places-source">${shown ? `${shown} listings` : 'Listings'} from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>`;
 }
 
 function placesList(country, results) {
     return `<div class="places-list">${results.map(p => `
         <div class="place">
             <div class="place-main">
-                <div class="place-name">${escapeHtml(p.name)}</div>
+                <div class="place-name">${escapeHtml(p.name)} <span class="place-km">${p.km < 0.1 ? 'under 0.1' : p.km < 10 ? p.km.toFixed(1) : Math.round(p.km)} km</span></div>
                 <div class="place-meta">${[p.type, ...p.cuisine.slice(0, 3).map(label)].filter(Boolean).map(escapeHtml).join(', ')}</div>
                 ${p.address ? `<div class="place-address">${escapeHtml(p.address)}</div>` : ''}
             </div>
@@ -644,6 +800,8 @@ function placesList(country, results) {
             </div>
         </div>`).join('')}</div>`;
 }
+
+window.retryPlaces = () => { if (currentPick) loadRestaurants(currentPick); };
 
 window.reviewAt = function (code, restaurant) {
     const country = byCode[code];

@@ -1,4 +1,5 @@
-// Builds data/restaurants.json: London restaurant suggestions for every country.
+// Builds data/restaurants.json: London restaurant suggestions for every country,
+// shown to visitors in London when the live map service is busy.
 //
 // Rather than one Overpass query per country (slow, and Overpass rate-limits), this pulls
 // every named restaurant/café/fast-food place in Greater London in ONE query and matches
@@ -9,8 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { CUISINES, REGIONS } = require('../lib/cuisines');
-const { CITY, MIRRORS, normalise, servesCuisine, regionalFor } = require('../lib/overpass');
+const { CITY, USER_AGENT, serversFor, normalise, byCountry } = require('../lib/overpass');
 
 const OUT = path.join(__dirname, '..', 'data', 'restaurants.json');
 const QUERY = `[out:json][timeout:240][maxsize:536870912];
@@ -19,12 +19,12 @@ out center tags;`;
 
 async function download() {
     let lastError;
-    for (const url of MIRRORS) {
+    for (const url of serversFor({ lat: 51.5, lon: -0.1 })) {
         process.stdout.write(`fetching from ${url} … `);
         try {
             const res = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'GlobalEats/1.0 (snapshot build)' },
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
                 body: 'data=' + encodeURIComponent(QUERY),
                 signal: AbortSignal.timeout(300000)
             });
@@ -46,21 +46,9 @@ async function download() {
     const elements = source ? JSON.parse(fs.readFileSync(source, 'utf8')).elements : await download();
 
     const places = normalise(elements, Infinity);
-    const snapshot = { generatedAt: Date.now(), city: CITY.name, source: 'OpenStreetMap', countries: {} };
-    let empty = 0;
-    let withRegional = 0;
-    for (const country of Object.keys(CUISINES)) {
-        const results = places.filter(p => servesCuisine(CUISINES[country], p.name, p.cuisine.join(';'))).slice(0, 8);
-        const entry = { results, fetchedAt: snapshot.generatedAt };
-
-        // Thin direct coverage: add the nearest regional cuisine so there's still somewhere to go.
-        if (results.length < 3 && REGIONS[country]) {
-            const regional = regionalFor(REGIONS[country], places.filter(p => !results.includes(p)));
-            if (regional) { entry.regional = regional; withRegional++; }
-        }
-        snapshot.countries[country] = entry;
-        if (results.length === 0 && !entry.regional) empty++;
-    }
+    const countries = byCountry(places, 8);
+    const snapshot = { generatedAt: Date.now(), city: CITY.name, source: 'OpenStreetMap', countries };
+    const all = Object.values(countries);
     fs.writeFileSync(OUT, JSON.stringify(snapshot) + '\n');
-    console.log(`wrote ${OUT}: ${Object.keys(snapshot.countries).length} countries, ${withRegional} using a regional fallback, ${empty} with nothing at all`);
+    console.log(`wrote ${OUT}: ${all.length} countries, ${all.filter(c => c.regional).length} using a regional fallback, ${all.filter(c => !c.results.length && !c.regional).length} with nothing at all`);
 })().catch(err => { console.error(err); process.exit(1); });

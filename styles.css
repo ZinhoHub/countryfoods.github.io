@@ -327,6 +327,25 @@ img { display: block; }
 .place-address { font-size: 0.9rem; color: var(--text-3); }
 .place-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 0 -9px; }
 
+.places-head .chip-btn { padding: 0; }
+.places-source a { color: var(--accent); }
+.place-km { font-weight: 500; font-size: 0.88rem; color: var(--text-3); white-space: nowrap; }
+.place-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.place-choices .btn { flex: 1; padding: 0 12px; white-space: nowrap; }
+
+/* Choosing where to look */
+.hero-place { margin-top: 12px; color: var(--text-2); }
+.hero-place .chip-btn { padding: 0 2px; }
+.place-dialog { margin: auto; padding: 30px; border: 0; width: min(420px, calc(100vw - 32px)); color: var(--text); }
+.place-dialog::backdrop { background: rgba(10, 22, 17, 0.6); }
+.place-dialog .field { margin-top: 20px; }
+.place-dialog #btn-place-device { margin-top: 20px; }
+.place-option { display: block; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text-2); text-align: left; cursor: pointer; }
+.place-option b { color: var(--text); }
+.place-option:hover { background: var(--accent-soft); }
+.place-error { color: var(--bad); margin-top: 12px; }
+.place-error:empty { display: none; }
+
 /* Picked, waiting for a meal */
 .up-next-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .up-next-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
