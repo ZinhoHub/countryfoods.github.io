@@ -332,11 +332,11 @@
         }
 
         /**
-         * The countries a roll visits, ending on the winner. Built backwards from the winner with the
+         * The countries a roll stops at, ending on the winner. Built backwards from the winner with the
          * same random step each time, and the winner may also turn up earlier, so nothing on the way
          * gives it away. Steps head east so it still reads as a spin.
          */
-        static rollStops(pool, winner, lonOf, count = 9) {
+        static rollStops(pool, winner, lonOf, count = 3) {
             const stops = [winner];
             while (stops.length < count) {
                 const next = stops[0];
@@ -353,25 +353,24 @@
         }
 
         /**
-         * The selection roll: travel from country to country, each lit as it comes to the middle,
-         * slowing down until the winner is centred and highlighted.
+         * The selection roll: a plain spin with nothing lit, then as it slows it moves to three
+         * countries in turn, each lit in the middle. The last one is the winner.
          */
-        roll(candidates, winner, { duration = 4400 } = {}) {
+        roll(candidates, winner) {
             this.rolling = true;
             this.container.classList.add('is-rolling');
             const pool = candidates.filter(c => this.has(c));
             const stops = Globe.rollStops(pool, winner, c => -this.rotationFor(c)[0]);
 
-            let at = this.rotation, end = 0;
-            const hops = stops.map((code, i) => {
+            let at = this.rotation, duration = 0;
+            const legs = stops.map((code, i) => {
                 const [lambda, phi] = this.rotationFor(code) || at;
-                const turn = (at[0] - lambda + 720) % 360;
-                const slow = i / Math.max(1, stops.length - 1);
-                const from = at, start = end;
+                let turn = (at[0] - lambda + 720) % 360;
+                if (i === 0) turn += turn < 180 ? 720 : 360;     // the spin itself: 1.5 to 2.5 turns
+                const from = at, start = duration;
                 at = [from[0] - turn, phi];
-                // The first hop can be most of a turn, so it gets time to match.
-                end += i ? 1 + 4.5 * slow * slow : Math.max(1, turn / 90);
-                return { code, from, to: at, start, end, slow };
+                duration += i === 0 ? 3400 : 950 + 150 * i;
+                return { code, from, to: at, start, end: duration };
             });
 
             let lit = null;
@@ -381,14 +380,19 @@
                 lit = code;
                 this.setState(code, 'lit');
             };
+            const mix = (from, to, k) => from + (to - from) * k;
             const path = t => {
-                const now = clamp(t, 0, 1) * end;
-                const i = hops.findIndex(h => now <= h.end), hop = hops[i];
-                const p = (now - hop.start) / (hop.end - hop.start);
-                // Early hops flow into each other; later ones settle on each country.
-                const k = p + (easeInOut(p) - p) * hop.slow;
-                if (p >= 0.5) light(hop.code); else if (i) light(hops[i - 1].code);
-                return [hop.from[0] + (hop.to[0] - hop.from[0]) * k, hop.from[1] + (hop.to[1] - hop.from[1]) * k];
+                const now = clamp(t, 0, 1) * duration;
+                const i = legs.findIndex(l => now <= l.end), leg = legs[i];
+                const p = (now - leg.start) / (leg.end - leg.start);
+                if (i === 0) {
+                    // Spin at a neutral tilt, only turning towards the first country near the end.
+                    if (p >= 0.85) light(leg.code);
+                    const tilt = mix(leg.from[1], -20, easeInOut(Math.min(1, p / 0.5)));
+                    return [mix(leg.from[0], leg.to[0], 1 - (1 - p) ** 2), mix(tilt, leg.to[1], easeInOut(clamp((p - 0.65) / 0.35, 0, 1)))];
+                }
+                light(p >= 0.5 ? leg.code : legs[i - 1].code);
+                return [mix(leg.from[0], leg.to[0], easeInOut(p)), mix(leg.from[1], leg.to[1], easeInOut(p))];
             };
 
             return this.animateTo({ zoom: 1, duration, path }).then(() => {

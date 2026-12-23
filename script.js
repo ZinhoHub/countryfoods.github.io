@@ -555,7 +555,7 @@ async function choose(code, { animate }) {
     if (exploreMap.isZoomed()) await exploreMap.resetZoom(500);
 
     if (animate) {
-        // The roll: the globe spins, country to country, slowing onto the winner.
+        // The roll: a plain spin, then three countries as it slows, the last being the winner.
         const pool = available.map(c => c.code);
         await exploreMap.roll(pool, code);
         await new Promise(r => setTimeout(r, 250));
