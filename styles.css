@@ -1,6 +1,6 @@
 /* =========================================================
-   Global Eats: a table laid for supper. The globe is served on a
-   plate, and everything you read sits on warm paper on a green cloth.
+   Global Eats: a lamp-lit supper room. Countries you have eaten
+   glow on the globe, and everything you read sits on warm paper.
    ========================================================= */
 @font-face { font-family: 'Young Serif'; src: url('vendor/fonts/young-serif-latin-ext-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0100-02FF, U+1E00-1EFF; }
 @font-face { font-family: 'Young Serif'; src: url('vendor/fonts/young-serif-latin-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
@@ -44,7 +44,6 @@
     --map-land-hover: #c3cfa6;
     --map-stroke: #4d6b54;
     --lamp: rgba(255, 236, 178, 0.8);
-    --cutlery: #8d8a72;
 
     --shadow: 0 1px 0 rgba(27, 51, 41, 0.05), 0 14px 34px -18px rgba(27, 51, 41, 0.35);
 }
@@ -78,7 +77,6 @@
     --map-land-hover: #b3c296;
     --map-stroke: #3d5a45;
     --lamp: rgba(243, 194, 91, 0.16);
-    --cutlery: #c9c3a8;
 
     --shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.6);
 }
@@ -256,7 +254,7 @@ img { display: block; }
 .progress-track { height: 10px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
 .progress-fill { height: 100%; width: 0; border-radius: inherit; background: var(--eaten); transition: width 0.8s var(--ease); }
 
-/* The globe is the dish of the day, under a soft lamp. */
+/* The globe is the lamp in the room. */
 .globe-card { position: relative; }
 .globe-card::before {
     content: ''; position: absolute; z-index: -1;
@@ -264,25 +262,15 @@ img { display: block; }
     background: radial-gradient(closest-side, var(--lamp) 30%, transparent 100%);
     pointer-events: none;
 }
-.setting { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 16px; }
-.cutlery { width: 100%; fill: var(--cutlery); }
-.dinner-plate {
-    aspect-ratio: 1 / 1; padding: 10.5%;
-    border-radius: 50%;
-    background:
-        radial-gradient(closest-side, transparent 78.5%, #d9c79f 79% 79.8%, transparent 80.3% 93.2%, #c2573a 93.7% 95.2%, transparent 95.7%),
-        #fbf1dc;
-    box-shadow: 0 30px 50px -22px rgba(0, 0, 0, 0.55), inset 0 -3px 0 rgba(120, 90, 40, 0.18);
-}
 .globe-stage {
     position: relative;
-    width: 100%; height: 100%;
+    width: 100%; max-width: 640px;
+    aspect-ratio: 1 / 1;
     overflow: hidden;
-    border-radius: 50%;
+    margin: 0 auto;
     touch-action: pan-y;      /* vertical swipes still scroll the page at world view */
 }
-.globe-stage.is-zoomed { touch-action: none; }
-.globe-card:has(.is-rolling) .map-controls { pointer-events: none; }
+.globe-stage.is-zoomed { touch-action: none; border-radius: 24px; }
 .globe-stage.is-rolling { pointer-events: none; }
 /* Absolutely positioned so the canvas never dictates the stage's size (it follows the stage, not the other way round). */
 .globe-canvas { position: absolute; inset: 0; display: block; cursor: grab; }
@@ -290,7 +278,6 @@ img { display: block; }
 .globe-pick { display: none; width: 100%; }
 
 .map-controls { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
-.globe-card .map-controls { position: static; flex-direction: row; justify-content: center; margin-top: 16px; }
 .map-ctl { font-size: 20px; line-height: 1; }
 .map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; padding-top: 12px; font-size: 0.88rem; color: var(--text-2); }
 .map-legend span { display: inline-flex; align-items: center; gap: 8px; }
@@ -503,8 +490,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
    ========================================================= */
 .group-dialog { margin: auto; padding: 30px; border: 0; width: min(420px, calc(100vw - 32px)); color: var(--text); }
 .group-dialog::backdrop { background: rgba(10, 22, 17, 0.6); }
-.group-dialog .field { margin: 20px 0; }
-.group-dialog #btn-group-leave { margin-top: 20px; }
+.group-dialog .btn:not(.btn-link) { width: 100%; }
+#btn-group-create { margin-top: 20px; }
+#group-join { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+#group-join .field { margin-bottom: 12px; }
+.group-invite { margin: 20px 0 8px; }
+.group-invite-code { display: block; margin: 10px 0 14px; padding: 16px; border-radius: 14px; background: var(--surface-2); text-align: center; font: 700 1.5rem/1.2 var(--font); letter-spacing: 0.06em; user-select: all; }
+.group-dialog .btn-link { margin-right: 18px; }
 .group-error { color: var(--bad); margin: 12px 0; }
 .group-error:empty { display: none; }
 
@@ -551,7 +543,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
     .hero-title { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
     .hero-sub { font-size: 1rem; }
     .explore-actions .btn, .explore-actions .explore-hint { display: none; }
-    .setting { grid-template-columns: 24px minmax(0, 330px) 24px; justify-content: center; gap: 8px; }
+    .globe-stage { aspect-ratio: auto; height: min(80vw, 340px); }
     .globe-card::before { inset: -8% -10% 18%; }
     .globe-pick { display: flex; margin-top: 10px; }
     .map-legend { font-size: 0.84rem; gap: 4px 16px; }
