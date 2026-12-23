@@ -471,8 +471,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
    ========================================================= */
 .group-dialog { margin: auto; padding: 30px; border: 0; width: min(420px, calc(100vw - 32px)); color: var(--text); }
 .group-dialog::backdrop { background: rgba(10, 22, 17, 0.6); }
-.group-dialog .field { margin: 20px 0; }
-.group-dialog #btn-group-leave { margin-top: 20px; }
+.group-dialog .btn:not(.btn-link) { width: 100%; }
+#btn-group-create { margin-top: 20px; }
+#group-join { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+#group-join .field { margin-bottom: 12px; }
+.group-invite { margin: 20px 0 8px; }
+.group-invite-code { display: block; margin: 10px 0 14px; padding: 16px; border-radius: 14px; background: var(--surface-2); text-align: center; font: 700 1.5rem/1.2 var(--font); letter-spacing: 0.06em; user-select: all; }
+.group-dialog .btn-link { margin-right: 18px; }
 .group-error { color: var(--bad); margin: 12px 0; }
 .group-error:empty { display: none; }
 

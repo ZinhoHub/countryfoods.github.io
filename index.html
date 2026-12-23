@@ -214,19 +214,27 @@
     </main>
 
     <dialog id="group-dialog" class="card group-dialog" aria-label="Group">
-        <form id="group-join">
-            <h2 class="card-title">Join the group</h2>
-            <p class="card-sub">Your picks and reviews are saved in this browser. Got an invitation code? Enter it to use the group's shared list instead.</p>
-            <div class="field">
-                <label for="group-code">Invitation code</label>
-                <input type="text" id="group-code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <div id="group-out">
+            <h2 class="card-title">Eat as a group</h2>
+            <p class="card-sub">A group shares one map, one list of reviews and one ranking. Until you join one, yours stay in this browser.</p>
+            <button id="btn-group-create" class="btn btn-primary" type="button">Start a new group</button>
+            <form id="group-join">
+                <div class="field">
+                    <label for="group-code">Got a code from a friend?</label>
+                    <input type="text" id="group-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Group code" required>
+                </div>
+                <button id="btn-group-join" class="btn btn-secondary" type="submit">Join</button>
+            </form>
+        </div>
+        <div id="group-in" class="hidden">
+            <h2 id="group-in-title" class="card-title">You're in a group</h2>
+            <p class="card-sub">Everyone in the group sees the same picks and reviews.</p>
+            <div id="group-invite" class="group-invite hidden">
+                <p>Send this code to anyone you want in the group:</p>
+                <output id="group-invite-code" class="group-invite-code"></output>
+                <button id="btn-group-share" class="btn btn-primary" type="button">Copy code</button>
             </div>
-            <button id="btn-group-join" class="btn btn-primary" type="submit">Join</button>
-        </form>
-        <div id="group-leave" class="hidden">
-            <h2 class="card-title">You're in the group</h2>
-            <p class="card-sub">Everyone in the group sees the same picks and reviews. Leaving only affects this browser.</p>
-            <button id="btn-group-leave" class="btn btn-secondary" type="button">Leave on this device</button>
+            <button id="btn-group-leave" class="btn btn-link" type="button">Leave on this device</button>
         </div>
         <p id="group-error" class="group-error" role="alert"></p>
         <button id="btn-group-close" class="btn btn-link" type="button">Close</button>
