@@ -289,6 +289,7 @@
                 };
                 // Frames don't run in a hidden tab; the timer guarantees the flow still completes.
                 this.animation = {
+                    resolve,
                     frame: document.hidden ? 0 : requestAnimationFrame(step),
                     timer: setTimeout(finish, document.hidden ? 0 : duration + 250)
                 };
@@ -299,6 +300,8 @@
             if (!this.animation) return;
             cancelAnimationFrame(this.animation.frame);
             clearTimeout(this.animation.timer);
+            // Whoever is awaiting this animation must carry on, or an interrupted pick never finishes.
+            this.animation.resolve();
             this.animation = null;
         }
 
@@ -462,6 +465,7 @@
                 if (this.rollTimer) return;
                 e.preventDefault();
                 this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015));
+                if (pointers.size === 0) this.setMoving(false);   // back to full sharpness if this cut an animation short
             }, { passive: false });
         }
 

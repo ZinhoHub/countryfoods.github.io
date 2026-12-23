@@ -319,6 +319,7 @@ window.focusPick = async function (code) {
     currentPick = country;
     refreshDerived();
     await exploreMap.zoomTo(code, 1000);
+    if (picking || currentPick !== country) return;   // something else took over during the zoom
     showResult(country);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };

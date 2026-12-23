@@ -11,9 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- world.js registers its path data through jsVectorMap.addMap; we only need the data, not the library. -->
+    <!-- world-map.js (jsvectormap 1.7.1, MIT) registers its path data through jsVectorMap.addMap; we only need the data, not the library. -->
     <script>window.MAP_DATA = {}; window.jsVectorMap = { addMap: (name, data) => { window.MAP_DATA[name] = data; } };</script>
-    <script src="https://cdn.jsdelivr.net/npm/jsvectormap/dist/maps/world.js"></script>
+    <script src="vendor/world-map.js"></script>
 
     <link rel="stylesheet" href="styles.css">
 </head>

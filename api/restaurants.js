@@ -23,6 +23,15 @@ function fromSnapshot(country) {
              searchUrl: searchUrlFor(country), source: 'OpenStreetMap', fetchedAt: entry.fetchedAt, snapshot: true };
 }
 
+// Live and cached lookups only hold direct matches, so thin ones borrow the snapshot's regional list.
+function withRegional(payload) {
+    const entry = snapshot.countries && snapshot.countries[payload.country];
+    if (payload.results.length >= 3 || !entry || !entry.regional) return payload;
+    const seen = new Set(payload.results.map(r => r.name.toLowerCase()));
+    const results = entry.regional.results.filter(r => !seen.has(r.name.toLowerCase()));
+    return { ...payload, regional: { ...entry.regional, results } };
+}
+
 module.exports = async (req, res) => {
     const country = cleanText(req.query && req.query.country, 80);
     const terms = CUISINES[country];
@@ -37,7 +46,7 @@ module.exports = async (req, res) => {
         try { const raw = await redis('GET', cacheKey); if (raw) cached = JSON.parse(raw); } catch (_) { /* ignore */ }
     }
     if (cached && !forceLive && Date.now() - (cached.fetchedAt || 0) < FRESH_MS) {
-        return res.status(200).json({ ...cached, cached: true });
+        return res.status(200).json({ ...withRegional(cached), cached: true });
     }
 
     const snap = fromSnapshot(country);
@@ -51,9 +60,9 @@ module.exports = async (req, res) => {
         if (configured) {
             try { await redis('SET', cacheKey, JSON.stringify(payload)); } catch (_) { /* ignore */ }
         }
-        return res.status(200).json({ ...payload, cached: false });
+        return res.status(200).json({ ...withRegional(payload), cached: false });
     } catch (err) {
-        if (cached) return res.status(200).json({ ...cached, cached: true, stale: true });
+        if (cached) return res.status(200).json({ ...withRegional(cached), cached: true, stale: true });
         if (snap) return res.status(200).json({ ...snap, stale: true });
         const detail = 'debug' in (req.query || {}) ? err.message : undefined;
         return res.status(502).json({ error: 'Restaurant lookup is busy right now', country, city: CITY.name, searchUrl: searchUrlFor(country), detail });
