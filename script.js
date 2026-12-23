@@ -73,11 +73,12 @@ const byName = Object.fromEntries(countriesFull.map(c => [c.name.toLowerCase(), 
 const CONTINENT_EMOJI = { Africa: '🌍', Americas: '🌎', Asia: '🌏', Europe: '🏰', Oceania: '🌊', Other: '🌐' };
 
 // --- STATE ---
-// Reviews are shared by the whole group and live on the server (api/reviews.js).
-// If the server storage isn't connected yet we fall back to this browser's localStorage.
+// Everyone's own reviews and picks live in this browser's localStorage. Once someone has entered
+// the group code, they see and edit the group's shared list on the server instead (api/reviews.js).
 let diary = [];
-let cloudConnected = false;
-let picks = JSON.parse(localStorage.getItem("spunCountries") || "[]");   // shared via api/picks.js when online
+let cloudConnected = false;  // true = working on the group's list
+let groupReachable = true;
+let picks = loadLocalPicks();   // the group's, via api/picks.js, once joined
 let available = [];          // countries nobody has reviewed and this device hasn't picked yet
 let editingId = null;
 let picking = false;
@@ -135,13 +136,15 @@ function showToast(message, isError = false) {
 function setSyncStatus() {
     const el = $('sync-status');
     if (cloudConnected) {
-        el.innerHTML = '<span class="sync-long">Shared with the group</span><span class="sync-short">Shared</span>';
-        el.className = 'sync-status online';
-        el.title = 'Reviews are saved online and visible to everyone.';
+        el.innerHTML = groupReachable
+            ? '<span class="sync-long">Shared with the group</span><span class="sync-short">Shared</span>'
+            : "<span class=\"sync-long\">Can't reach the group</span><span class=\"sync-short\">Offline</span>";
+        el.className = `sync-status ${groupReachable ? 'online' : 'offline'}`;
+        el.title = 'Reviews and picks are shared with everyone in the group.';
     } else {
-        el.innerHTML = '<span class="sync-long">This device only</span><span class="sync-short">Local</span>';
+        el.innerHTML = '<span class="sync-long">On this device · Enter group code</span><span class="sync-short">Group code</span>';
         el.className = 'sync-status offline';
-        el.title = 'Shared storage is not connected, so reviews only live in this browser.';
+        el.title = 'Your reviews and picks are saved in this browser only.';
     }
 }
 
@@ -155,7 +158,7 @@ async function api(method, path = '', body) {
     if (!res.ok) {
         let message = `Request failed (${res.status})`;
         try { message = (await res.json()).error || message; } catch (_) { /* ignore */ }
-        throw new Error(message);
+        throw Object.assign(new Error(message), { status: res.status });
     }
     return res.status === 204 ? null : res.json();
 }
@@ -166,7 +169,7 @@ async function picksApi(method, query = '', body) {
         headers: body ? { 'Content-Type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined
     });
-    if (!res.ok) throw new Error(`Picks request failed (${res.status})`);
+    if (!res.ok) throw Object.assign(new Error(`Picks request failed (${res.status})`), { status: res.status });
     return res.json();
 }
 
@@ -195,8 +198,11 @@ async function clearPicks() {
     if (cloudConnected) {
         try { await picksApi('DELETE'); } catch (_) { /* fall through */ }
     }
-    localStorage.removeItem("spunCountries");
-    picks = [];
+    savePicks([]);
+}
+
+function loadLocalPicks() {
+    return JSON.parse(localStorage.getItem("spunCountries") || "[]");
 }
 
 function loadLocalDiary() {
@@ -211,31 +217,18 @@ function saveLocalDiary() {
 
 async function loadDiary() {
     try {
-        const remote = await api('GET');
-        cloudConnected = true;
-
-        // Picks are shared too. Any picks this browser made while offline join the group's list.
-        let remotePicks = await picksApi('GET');
-        for (const name of picks.filter(p => !remotePicks.includes(p))) {
-            try { remotePicks = await picksApi('POST', '', { country: name }); } catch (_) { /* keep going */ }
-        }
-        localStorage.removeItem("spunCountries");
-        picks = remotePicks;
-
-        // First time online: push anything this browser had saved locally, then stop using local storage.
-        const local = loadLocalDiary();
-        if (local.length > 0) {
-            for (const entry of local) {
-                const { id, ...rest } = entry;
-                try { remote.push(await api('POST', '', rest)); } catch (_) { /* keep going */ }
-            }
-            localStorage.removeItem('foodDiary');
-            showToast(`Uploaded ${local.length} local review${local.length === 1 ? '' : 's'} to the group`);
-        }
-        diary = remote;
+        [diary, picks] = await Promise.all([api('GET'), picksApi('GET')]);
+        cloudConnected = groupReachable = true;
+        localStorage.setItem('inGroup', '1');
     } catch (err) {
-        cloudConnected = false;
-        diary = loadLocalDiary();
+        // 401 = no code entered, 503 = no shared storage. Anything else is an outage: a group member
+        // must not be dropped into their own list, or what they save there never reaches the group.
+        cloudConnected = err.status !== 401 && err.status !== 503 && localStorage.getItem('inGroup') === '1';
+        groupReachable = false;
+        diary = cloudConnected ? [] : loadLocalDiary();
+        picks = cloudConnected ? [] : loadLocalPicks();
+        if (cloudConnected) showToast("Can't reach the group's list right now", true);
+        else localStorage.removeItem('inGroup');
     }
     setSyncStatus();
     refreshDerived();
@@ -245,9 +238,81 @@ async function refreshFromCloud() {
     if (!cloudConnected) return;
     try {
         [diary, picks] = await Promise.all([api('GET'), picksApi('GET')]);
+        groupReachable = true;
+        setSyncStatus();
         refreshDerived();
     } catch (_) { /* keep showing what we have */ }
 }
+
+// --- GROUP ---
+async function groupApi(method, body) {
+    const res = await fetch('/api/group', {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status})`);
+}
+
+// Copies this browser's own reviews and picks to the group. Whatever fails to upload stays here.
+async function shareLocal(reviews, localPicks) {
+    const left = [];
+    for (const entry of reviews) {
+        const { id, ...rest } = entry;
+        try { await api('POST', '', rest); } catch (_) { left.push(entry); }
+    }
+    const leftPicks = [];
+    for (const country of localPicks) {
+        try { await picksApi('POST', '', { country }); } catch (_) { leftPicks.push(country); }
+    }
+    localStorage.setItem('foodDiary', JSON.stringify(left));
+    localStorage.setItem('spunCountries', JSON.stringify(leftPicks));
+    return left.length + leftPicks.length;
+}
+
+$('sync-status').onclick = () => {
+    $('group-join').classList.toggle('hidden', cloudConnected);
+    $('group-leave').classList.toggle('hidden', !cloudConnected);
+    $('group-error').textContent = '';
+    $('group-code').value = '';
+    $('group-dialog').showModal();
+};
+$('btn-group-close').onclick = () => $('group-dialog').close();
+
+$('group-join').onsubmit = async event => {
+    event.preventDefault();
+    const btn = $('btn-group-join');
+    btn.disabled = true;
+    $('group-error').textContent = '';
+    try {
+        await groupApi('POST', { code: $('group-code').value });
+        const reviews = loadLocalDiary(), localPicks = loadLocalPicks();
+        const count = reviews.length + localPicks.length;
+        let failed = 0;
+        if (count && confirm(`Add your own ${reviews.length} review(s) and ${localPicks.length} pick(s) to the group's list? If not, they stay in this browser.`)) {
+            failed = await shareLocal(reviews, localPicks);
+        }
+        await loadDiary();
+        renderActiveTab();
+        $('group-dialog').close();
+        if (failed) showToast(`${failed} item(s) couldn't be shared and are still in this browser`, true);
+        else if (cloudConnected && groupReachable) showToast("You're in the group");
+    } catch (err) {
+        $('group-error').textContent = err.message;
+    } finally {
+        btn.disabled = false;
+    }
+};
+
+$('btn-group-leave').onclick = async () => {
+    try {
+        await groupApi('DELETE');
+        localStorage.removeItem('inGroup');
+        location.reload();
+    } catch (err) {
+        $('group-error').textContent = err.message;
+    }
+};
 
 async function saveEntry(entry) {
     if (cloudConnected) {
@@ -453,7 +518,7 @@ async function choose(code, { animate }) {
         exploreMap.setState(code, 'selected');
     }
 
-    // Record the pick for the whole group so the country leaves the pool until it's reviewed.
+    // Record the pick so the country leaves the pool until it's reviewed.
     await addPick(country.name);
     currentPick = country;
 
@@ -580,7 +645,7 @@ $('btn-again').onclick = async () => {
 };
 $('btn-review-now').onclick = () => switchTab('review');
 
-// Clears the group's picked-but-unreviewed list — reviews are never touched here.
+// Clears the picked-but-unreviewed list — reviews are never touched here.
 $('btn-reset').onclick = async () => {
     if (picks.length === 0) return showToast('No picked countries to return');
     const scope = cloudConnected ? ' for everyone' : '';
