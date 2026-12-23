@@ -72,8 +72,8 @@ const byCode = Object.fromEntries(countriesFull.map(c => [c.code, c]));
 const byName = Object.fromEntries(countriesFull.map(c => [c.name.toLowerCase(), c]));
 
 // --- STATE ---
-// Everyone's own reviews and picks live in this browser's localStorage. Once someone has entered
-// the group code, they see and edit the group's shared list on the server instead (api/reviews.js).
+// Everyone's own reviews and picks live in this browser's localStorage. Once someone joins
+// or starts a group, they see and edit that group's shared list on the server instead (api/reviews.js).
 let diary = [];
 let cloudConnected = false;  // true = working on the group's list
 let groupReachable = true;
@@ -143,7 +143,7 @@ function setSyncStatus() {
         el.className = `sync-status ${groupReachable ? 'online' : 'trouble'}`;
         el.title = 'Reviews and picks are shared with everyone in the group.';
     } else {
-        el.innerHTML = '<span class="sync-long">Enter group code</span><span class="sync-short">Group code</span>';
+        el.innerHTML = '<span class="sync-long">Join or start a group</span><span class="sync-short">Group</span>';
         el.className = 'sync-status';
         el.title = 'Your reviews and picks are saved in this browser only.';
     }
@@ -222,7 +222,7 @@ async function loadDiary() {
         cloudConnected = groupReachable = true;
         localStorage.setItem('inGroup', '1');
     } catch (err) {
-        // 401 = no code entered, 503 = no shared storage. Anything else is an outage: a group member
+        // 401 = not in a group, 503 = no shared storage. Anything else is an outage: a group member
         // must not be dropped into their own list, or what they save there never reaches the group.
         cloudConnected = err.status !== 401 && err.status !== 503 && localStorage.getItem('inGroup') === '1';
         groupReachable = false;
@@ -252,7 +252,9 @@ async function groupApi(method, body) {
         headers: body ? { 'Content-Type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status})`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
 }
 
 // Copies this browser's own reviews and picks to the group. Whatever fails to upload stays here.
@@ -271,22 +273,48 @@ async function shareLocal(reviews, localPicks) {
     return left.length + leftPicks.length;
 }
 
-$('sync-status').onclick = () => {
-    $('group-join').classList.toggle('hidden', cloudConnected);
-    $('group-leave').classList.toggle('hidden', !cloudConnected);
+function showGroupDialog(code, title = "You're in a group") {
+    $('group-out').classList.toggle('hidden', cloudConnected);
+    $('group-in').classList.toggle('hidden', !cloudConnected);
+    $('group-in-title').textContent = title;
+    $('group-invite').classList.toggle('hidden', !code);
+    $('group-invite-code').textContent = code || '';
     $('group-error').textContent = '';
     $('group-code').value = '';
-    $('group-dialog').showModal();
+    if (!$('group-dialog').open) $('group-dialog').showModal();
+}
+
+$('sync-status').onclick = async () => {
+    showGroupDialog();
+    if (!cloudConnected) return;
+    // Only groups started on the site have a code to show; the server decides.
+    try {
+        const { code } = await groupApi('GET');
+        if (code && $('group-dialog').open) showGroupDialog(code);
+    } catch (err) {
+        $('group-error').textContent = err.message;
+    }
 };
 $('btn-group-close').onclick = () => $('group-dialog').close();
 
-$('group-join').onsubmit = async event => {
-    event.preventDefault();
-    const btn = $('btn-group-join');
-    btn.disabled = true;
+$('btn-group-share').onclick = async () => {
+    const code = $('group-invite-code').textContent;
+    try {
+        await navigator.clipboard.writeText(code);
+        $('btn-group-share').textContent = 'Copied';
+        setTimeout(() => { $('btn-group-share').textContent = 'Copy code'; }, 2000);
+    } catch (_) {
+        getSelection().selectAllChildren($('group-invite-code'));   // clipboard blocked: leave it selected to copy by hand
+    }
+};
+
+// Joins or starts a group, then offers to bring along what this browser already holds.
+async function enterGroup(request) {
+    const buttons = [$('btn-group-join'), $('btn-group-create')];
+    buttons.forEach(b => { b.disabled = true; });
     $('group-error').textContent = '';
     try {
-        await groupApi('POST', { code: $('group-code').value });
+        const { code } = await groupApi('POST', request);
         const reviews = loadLocalDiary(), localPicks = loadLocalPicks();
         const count = reviews.length + localPicks.length;
         let failed = 0;
@@ -295,14 +323,21 @@ $('group-join').onsubmit = async event => {
         }
         await loadDiary();
         renderActiveTab();
-        $('group-dialog').close();
+        if (code) showGroupDialog(code, 'Your group is ready');
+        else $('group-dialog').close();
         if (failed) showToast(`${failed} item(s) couldn't be shared and are still in this browser`, true);
-        else if (cloudConnected && groupReachable) showToast("You're in the group");
+        else if (!code && cloudConnected && groupReachable) showToast("You're in the group");
     } catch (err) {
         $('group-error').textContent = err.message;
     } finally {
-        btn.disabled = false;
+        buttons.forEach(b => { b.disabled = false; });
     }
+}
+
+$('btn-group-create').onclick = () => enterGroup({ create: true });
+$('group-join').onsubmit = event => {
+    event.preventDefault();
+    enterGroup({ code: $('group-code').value });
 };
 
 $('btn-group-leave').onclick = async () => {
