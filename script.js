@@ -954,7 +954,7 @@ function updateStats() {
 // --- THEME ---
 function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#13251e' : '#e3ebdc');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#1a3024' : '#dfe8d6');
 }
 applyTheme(localStorage.getItem('theme') || 'dark');
 $('theme-toggle').onclick = () => {

@@ -31,7 +31,7 @@
             this.base = {};        // underlying state per code (flashes are undone back to this)
             this.features = [];    // GeoJSON features with .code
             this.byCode = {};
-            this.rotation = [-20, -35];   // [lambda, phi] — start over the Atlantic, tilted north
+            this.rotation = [-20, -25];   // [lambda, phi] — start over the Atlantic, tilted north
             this.zoom = 1;
             this.hoverCode = null;
             this.animation = null;
@@ -101,9 +101,8 @@
             this.width = w; this.height = h;
             this.canvas.width = Math.round(w * this.dpr);
             this.canvas.height = Math.round(h * this.dpr);
-            this.canvas.style.width = `${w}px`;
-            this.canvas.style.height = `${h}px`;
-            this.baseScale = Math.min(w, h) / 2 - 14;
+            this.canvas.style.width = this.canvas.style.height = '100%';
+            this.baseScale = Math.min(w, h) / 2 - 1;
             this.projection.translate([w / 2, h / 2]);
             this.requestDraw();
         }
@@ -152,7 +151,7 @@
             // Ocean: flat colour with a whisper of light from the top-left so it reads as a sphere.
             const r = this.baseScale * this.zoom, cx = this.width / 2, cy = this.height / 2;
             const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
-            grad.addColorStop(0, colors.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.55)');
+            grad.addColorStop(0, colors.dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.25)');
             grad.addColorStop(1, 'rgba(255,255,255,0)');
             ctx.beginPath(); this.path(this.sphere);
             ctx.fillStyle = colors.water; ctx.fill();
@@ -491,7 +490,7 @@
             make('+', 'Zoom in', () => this.animateTo({ zoom: clamp(this.zoom * 1.6, 1, 8), duration: 350 }));
             make('−', 'Zoom out', () => this.animateTo({ zoom: clamp(this.zoom / 1.6, 1, 8), duration: 350 }));
             this.resetButton = make('⤢', 'Show whole globe', () => { this.resetZoom(700); if (this.opts.onReset) this.opts.onReset(); });
-            this.container.appendChild(wrap);
+            this.container.closest('.setting').after(wrap);
             this.updateControls();
         }
 

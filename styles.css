@@ -1,25 +1,30 @@
 /* =========================================================
-   Global Eats: a lamp-lit supper room. Countries you have eaten
-   glow on the globe like lit windows; everything else stays quiet.
+   Global Eats: a table laid for supper. The globe is served on a
+   plate, and everything you read sits on warm paper on a green cloth.
    ========================================================= */
 @font-face { font-family: 'Young Serif'; src: url('vendor/fonts/young-serif-latin-ext-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0100-02FF, U+1E00-1EFF; }
 @font-face { font-family: 'Young Serif'; src: url('vendor/fonts/young-serif-latin-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
 @font-face { font-family: 'Figtree'; font-weight: 300 900; src: url('vendor/fonts/figtree-latin-ext-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0100-02FF, U+1E00-1EFF; }
 @font-face { font-family: 'Figtree'; font-weight: 300 900; src: url('vendor/fonts/figtree-latin-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
 
-/* Daytime */
 :root {
     --display: 'Young Serif', Georgia, 'Times New Roman', serif;
     --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --gutter: 20px;
+    --content-max: 1160px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-    --bg: #e3ebdc;
-    --surface: #fbfcf6;
-    --surface-2: #eef3e8;
-    --border: #cbd7c4;
-    --border-strong: #a9bba4;
-    --text: #1b3329;
-    --text-2: #3f594b;
-    --text-3: #556d5f;
+/* Daytime, and the paper cards in the evening too */
+:root, [data-theme="dark"] :is(.card, .diary, .latest-list) {
+    --bg: #dfe8d6;
+    --surface: #fcf4e3;
+    --surface-2: #f4e8cf;
+    --border: #e2d3b3;
+    --border-strong: #b9a67e;
+    --text: #2b2a1f;
+    --text-2: #57513f;
+    --text-3: #6b6450;
 
     --accent: #23503f;
     --accent-strong: #183c2f;
@@ -27,32 +32,31 @@
     --accent-contrast: #fdf6df;
 
     /* what a country or a score can be */
-    --eaten: #e0982b;
+    --eaten: #eb9d23;
     --picked: #b8486a;
     --lit: #23503f;
     --good: #2c6e49;
     --ok: #8a5a00;
     --bad: #a83253;
 
-    --map-water: #cfdfd3;
-    --map-land: #a3b99f;
-    --map-land-hover: #8da78a;
-    --map-stroke: #dfe9dc;
-    --lamp: rgba(255, 236, 178, 0.95);
+    --map-water: #2f6a62;
+    --map-land: #a9b98a;
+    --map-land-hover: #c3cfa6;
+    --map-stroke: #4d6b54;
+    --lamp: rgba(255, 236, 178, 0.8);
+    --cutlery: #8d8a72;
 
     --shadow: 0 1px 0 rgba(27, 51, 41, 0.05), 0 14px 34px -18px rgba(27, 51, 41, 0.35);
-    --gutter: 20px;
-    --content-max: 1160px;
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
+[data-theme="dark"] :is(.card, .diary, .latest-list) { color: var(--text); }
 
 /* Evening */
 [data-theme="dark"] {
-    --bg: #13251e;
-    --surface: #1b3229;
-    --surface-2: #234035;
-    --border: #2f4f42;
-    --border-strong: #4a6d5e;
+    --bg: #1a3024;
+    --surface: #233d2f;
+    --surface-2: #2b4838;
+    --border: #3b5a48;
+    --border-strong: #5d7d68;
     --text: #f7f0de;
     --text-2: #cad5c5;
     --text-3: #9fb3a5;
@@ -69,11 +73,12 @@
     --ok: #f3c25b;
     --bad: #f0929f;
 
-    --map-water: #1a342b;
-    --map-land: #3a5d4e;
-    --map-land-hover: #4c7362;
-    --map-stroke: #1a342b;
-    --lamp: rgba(243, 194, 91, 0.3);
+    --map-water: #24584f;
+    --map-land: #93a578;
+    --map-land-hover: #b3c296;
+    --map-stroke: #3d5a45;
+    --lamp: rgba(243, 194, 91, 0.16);
+    --cutlery: #c9c3a8;
 
     --shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.6);
 }
@@ -127,7 +132,7 @@ img { display: block; }
     cursor: pointer;
 }
 .tab:hover { color: var(--text); background: var(--accent-soft); }
-.tab.active { background: var(--accent); color: var(--accent-contrast); }
+.tab.active { color: var(--text); box-shadow: inset 0 -3px 0 var(--eaten); border-radius: 0; background: none; }
 .tab-icon { display: none; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .icon-btn {
@@ -179,7 +184,7 @@ img { display: block; }
 .btn {
     display: inline-flex; align-items: center; justify-content: center;
     min-height: 48px; padding: 0 22px;
-    border-radius: 999px;
+    border-radius: 14px;
     border: 1px solid transparent;
     font-weight: 650;
     cursor: pointer;
@@ -195,21 +200,19 @@ img { display: block; }
 .btn-link { background: transparent; color: var(--text-2); font-weight: 600; font-size: 0.9rem; padding: 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 .btn-link:hover { color: var(--bad); }
 
+/* Small actions are plain links, so the one filled button stands out. */
 .chip-btn {
     display: inline-flex; align-items: center;
-    min-height: 40px; padding: 0 14px;
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: 999px;
+    min-height: 40px; padding: 0 9px;
+    background: transparent; border: 0;
     color: var(--text-2);
-    font-size: 0.86rem; font-weight: 600;
-    text-decoration: none;
+    font-size: 0.92rem; font-weight: 600;
+    text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-strong);
     cursor: pointer;
 }
-.chip-btn:hover { border-color: var(--border-strong); color: var(--text); }
-.chip-btn.accent { border-color: var(--accent); color: var(--accent); }
-.chip-btn.accent:hover { background: var(--accent-soft); }
-.chip-btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+.chip-btn:hover { color: var(--text); text-decoration-color: currentColor; }
+.chip-btn.accent { color: var(--accent); }
+.chip-btn.danger:hover { color: var(--bad); }
 
 .flag { width: 40px; height: 30px; object-fit: cover; border-radius: 5px; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); }
 
@@ -253,7 +256,7 @@ img { display: block; }
 .progress-track { height: 10px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
 .progress-fill { height: 100%; width: 0; border-radius: inherit; background: var(--eaten); transition: width 0.8s var(--ease); }
 
-/* The globe is the lamp in the room. */
+/* The globe is the dish of the day, under a soft lamp. */
 .globe-card { position: relative; }
 .globe-card::before {
     content: ''; position: absolute; z-index: -1;
@@ -261,15 +264,25 @@ img { display: block; }
     background: radial-gradient(closest-side, var(--lamp) 30%, transparent 100%);
     pointer-events: none;
 }
+.setting { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 16px; }
+.cutlery { width: 100%; fill: var(--cutlery); }
+.dinner-plate {
+    aspect-ratio: 1 / 1; padding: 10.5%;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, transparent 78.5%, #d9c79f 79% 79.8%, transparent 80.3% 93.2%, #c2573a 93.7% 95.2%, transparent 95.7%),
+        #fbf1dc;
+    box-shadow: 0 30px 50px -22px rgba(0, 0, 0, 0.55), inset 0 -3px 0 rgba(120, 90, 40, 0.18);
+}
 .globe-stage {
     position: relative;
-    width: 100%; max-width: 640px;
-    aspect-ratio: 1 / 1;
+    width: 100%; height: 100%;
     overflow: hidden;
-    margin: 0 auto;
+    border-radius: 50%;
     touch-action: pan-y;      /* vertical swipes still scroll the page at world view */
 }
-.globe-stage.is-zoomed { touch-action: none; border-radius: 24px; }
+.globe-stage.is-zoomed { touch-action: none; }
+.globe-card:has(.is-rolling) .map-controls { pointer-events: none; }
 .globe-stage.is-rolling { pointer-events: none; }
 /* Absolutely positioned so the canvas never dictates the stage's size (it follows the stage, not the other way round). */
 .globe-canvas { position: absolute; inset: 0; display: block; cursor: grab; }
@@ -277,6 +290,7 @@ img { display: block; }
 .globe-pick { display: none; width: 100%; }
 
 .map-controls { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+.globe-card .map-controls { position: static; flex-direction: row; justify-content: center; margin-top: 16px; }
 .map-ctl { font-size: 20px; line-height: 1; }
 .map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; padding-top: 12px; font-size: 0.88rem; color: var(--text-2); }
 .map-legend span { display: inline-flex; align-items: center; gap: 8px; }
@@ -324,7 +338,7 @@ img { display: block; }
 .place-name { font-weight: 700; font-size: 1.04rem; }
 .place-meta { font-size: 0.9rem; color: var(--text-2); }
 .place-address { font-size: 0.9rem; color: var(--text-3); }
-.place-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.place-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 0 -9px; }
 
 /* Picked, waiting for a meal */
 .up-next-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -359,7 +373,6 @@ input[type="text"], input[type="date"], textarea {
     font: inherit;
 }
 input[type="date"] { -webkit-appearance: none; appearance: none; color-scheme: light; }
-[data-theme="dark"] input[type="date"] { color-scheme: dark; }
 input[type="text"]:focus, input[type="date"]:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 textarea { resize: vertical; }
 ::placeholder { color: var(--text-3); opacity: 1; }
@@ -390,14 +403,15 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* =========================================================
    Sort and rank switches
    ========================================================= */
-.segmented { display: inline-flex; gap: 2px; padding: 4px; background: var(--surface); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); }
-.seg { min-height: 40px; padding: 0 17px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+.segmented { display: inline-flex; gap: 2px; padding: 4px; background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--border); }
+.seg { min-height: 40px; padding: 0 17px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
 .seg:hover { color: var(--text); }
 .seg.active { background: var(--accent); color: var(--accent-contrast); }
 
 /* =========================================================
    Logs: one long guest book
    ========================================================= */
+#logs-section, #rankings-section { max-width: 820px; width: 100%; margin-inline: auto; }
 .diary { background: var(--surface); border-radius: 24px; box-shadow: var(--shadow); padding: 6px 32px; }
 .diary-group { font-size: 1.25rem; padding: 28px 0 10px; }
 .entry { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 4px 22px; align-items: center; padding: 22px 0; border-top: 1px solid var(--border); }
@@ -416,7 +430,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* =========================================================
    Rankings: set like a menu
    ========================================================= */
-.menu { max-width: 780px; width: 100%; margin: 0 auto; padding: 14px; }
+.menu { padding: 14px; }
 .menu-sheet { border: 1px solid var(--border-strong); border-radius: 14px; padding: 34px clamp(18px, 6vw, 56px); }
 .menu-title { text-align: center; font-size: 1.7rem; margin-bottom: 20px; }
 .dish { display: grid; grid-template-columns: 30px 40px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: 13px 0; }
@@ -507,7 +521,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
     /* Tabs become a fixed bottom bar: thumb-reachable and always visible. */
     .tabs { position: fixed; z-index: 100; inset: auto 0 0; gap: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
     .tab { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 0; font-size: 0.78rem; border-radius: 14px; }
-    .tab.active { background: var(--accent-soft); color: var(--accent); }
+    .tab.active { background: var(--accent-soft); color: var(--accent); box-shadow: none; border-radius: 14px; }
     .tab-icon { display: block; }
 
     /* One column, in reading order: title, globe, button, then whatever was picked. */
@@ -518,7 +532,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
     .hero-title { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
     .hero-sub { font-size: 1rem; }
     .explore-actions .btn, .explore-actions .explore-hint { display: none; }
-    .globe-stage { aspect-ratio: auto; height: min(80vw, 340px); }
+    .setting { grid-template-columns: 24px minmax(0, 330px) 24px; justify-content: center; gap: 8px; }
     .globe-card::before { inset: -8% -10% 18%; }
     .globe-pick { display: flex; margin-top: 10px; }
     .map-legend { font-size: 0.84rem; gap: 4px 16px; }
@@ -542,7 +556,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 @media (max-width: 640px) {
     .diary { padding: 2px 18px; }
     .entry { grid-template-columns: 58px minmax(0, 1fr); align-items: start; gap: 12px 16px; }
-    .entry-actions { grid-column: 2; }
+    .entry-actions { grid-column: 2; margin: -8px 0 0 -9px; }
     .menu { padding: 8px; }
     .menu-sheet { padding: 26px 14px 16px; }
     .dish { grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 0 10px; }
