@@ -57,7 +57,7 @@
                 <div id="explore-actions" class="explore-actions">
                     <h1 class="hero-title">Where are we eating next?</h1>
                     <p class="hero-sub">Spin the globe, get a country, and find somewhere nearby that cooks it.</p>
-                    <p class="hero-place"><span id="hero-place-name">Eating somewhere in particular?</span> <button id="btn-hero-place" class="chip-btn accent" type="button" onclick="openPlaceDialog()">Choose a city</button></p>
+                    <p class="hero-place"><span id="hero-place-name">Eating near London.</span> <button id="btn-hero-place" class="chip-btn accent" type="button" onclick="openPlaceDialog()">Change city</button></p>
                     <button id="btn-pick" class="btn btn-primary btn-lg" type="button">Pick a country</button>
                     <p class="explore-hint">Or tap a country on the globe to choose it yourself.</p>
                 </div>
@@ -244,13 +244,13 @@
     <dialog id="place-dialog" class="card place-dialog" aria-labelledby="place-title">
         <form id="place-form" autocomplete="off">
             <h2 id="place-title" class="card-title">Where are you eating?</h2>
-            <p class="card-sub">Use where you are now, or choose a city to plan a trip ahead. It's remembered in this browser, and lookups only send it rounded to about 1 km.</p>
-            <button id="btn-place-device" class="btn btn-primary" type="button">Use my location</button>
+            <p class="card-sub">Search for any city, or use where you are now. It's remembered in this browser, and lookups only send it rounded to about 1 km.</p>
             <div class="field">
-                <label for="place-town">Or choose a town or city</label>
+                <label for="place-town">Town or city</label>
                 <input type="text" id="place-town" placeholder="e.g. Lyon" spellcheck="false">
             </div>
             <div id="place-options" class="place-options" aria-live="polite"></div>
+            <button id="btn-place-device" class="btn btn-secondary" type="button">Use my location</button>
         </form>
         <p id="place-error" class="place-error" role="alert"></p>
         <p class="places-source">Town list from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a></p>

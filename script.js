@@ -578,7 +578,8 @@ async function choose(code, { animate }) {
 const readStored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } };
 const writeStored = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* full or blocked: it just won't be remembered */ } };
 
-let here = readStored('place');      // { name, lat, lon }, with no name when it came from the device
+const LONDON = { name: 'London', lat: 51.51, lon: -0.13 };     // the same spot as London in data/towns.txt
+let here = readStored('place') || LONDON;      // no name when it came from the device
 let hereChecked = false;
 const near = () => here.name ? `near ${here.name}` : 'near you';
 
@@ -589,9 +590,7 @@ function kmBetween(a, b) {
 }
 
 function showPlace() {
-    if (!here) return;
     $('hero-place-name').textContent = `Eating ${near()}.`;
-    $('btn-hero-place').textContent = 'Change place';
 }
 showPlace();
 
@@ -611,7 +610,7 @@ const devicePosition = () => new Promise((resolve, reject) => {
 
 // "Near you" goes stale when someone travels. Checked once per visit, and only if it won't prompt again.
 async function recheckPlace() {
-    if (hereChecked || !here || here.name) return;
+    if (hereChecked || here.name) return;
     hereChecked = true;
     try {
         if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return;
@@ -671,7 +670,6 @@ window.openPlaceDialog = function (message = '') {
     if (!$('place-dialog').open) $('place-dialog').showModal();
     loadTowns().then(showTowns, () => { $('place-error').textContent = "Couldn't load the list of towns. Check your connection and try again."; });
 };
-window.locateFromCard = btn => useDevice(btn, openPlaceDialog);
 
 function showTowns() {
     const text = $('place-town').value;
@@ -696,8 +694,22 @@ let placesRequest = 0;
 let nearbyKept = null;   // the same as the stored copy, for browsers that can't store it
 let lookup = null;      // { spot, promise } while one is running
 
+const spotOf = place => `${place.lat.toFixed(2)},${place.lon.toFixed(2)}`;
+let londonList = null;
+
+// London, where everyone starts, has a saved list, so it never waits for the map service.
+async function savedLondon() {
+    if (!londonList) {
+        const res = await fetch('data/restaurants.json');
+        if (!res.ok) throw new Error('No saved list');
+        londonList = await res.json();
+    }
+    return londonList;
+}
+
 async function nearbyPlaces() {
-    const spot = `${here.lat.toFixed(2)},${here.lon.toFixed(2)}`;
+    const spot = spotOf(here);
+    if (spot === spotOf(LONDON)) return savedLondon();
     const stored = nearbyKept || (nearbyKept = readStored('nearbyPlaces'));
     const kept = stored && stored.spot === spot ? stored.data : null;
     if (kept && !kept.saved && Date.now() - kept.fetchedAt < NEARBY_FRESH_MS) return kept;
@@ -724,16 +736,6 @@ async function loadRestaurants(country) {
     const requestId = ++placesRequest;
     const current = () => requestId === placesRequest;
 
-    if (!here) {
-        box.innerHTML = `
-            <h3 class="places-title">Where to eat it</h3>
-            <p class="places-empty">Share your location or choose a city, and we'll find food from ${escapeHtml(country.name)} nearby.</p>
-            <div class="place-choices">
-                <button class="btn btn-secondary" type="button" onclick="locateFromCard(this)">Use my location</button>
-                <button class="btn btn-secondary" type="button" onclick="openPlaceDialog()">Choose a city</button>
-            </div>`;
-        return;
-    }
     const heading = () => `<h3 class="places-title">Where to eat it ${escapeHtml(near())}</h3>`;
     box.innerHTML = `<div class="places-head">${heading()}</div>
         <div class="places-loading"><span class="spinner"></span> Looking for ${escapeHtml(country.name)} spots. A new area can take up to a minute.</div>`;
@@ -754,7 +756,7 @@ function renderPlaces(country, data) {
     const results = withKm(data.results || []).sort((a, b) => a.km - b.km).slice(0, 8);
     const head = `<div class="places-head">
         <h3 class="places-title">Where to eat it ${escapeHtml(near())}</h3>
-        <button class="chip-btn accent" type="button" onclick="openPlaceDialog()">Change place</button>
+        <button class="chip-btn accent" type="button" onclick="openPlaceDialog()">Change city</button>
     </div>`;
     const searchMaps = `<a class="places-more" href="${mapsSearch(data.terms?.[0] || country.name)}" target="_blank" rel="noopener">Search Google Maps</a>`;
 

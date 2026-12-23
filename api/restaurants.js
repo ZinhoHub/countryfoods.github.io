@@ -8,21 +8,18 @@
 // If the map service is busy, visitors in London get the saved list in data/restaurants.json.
 
 const { redis, configured, readBody } = require('../lib/redis');
-const { CUISINES } = require('../lib/cuisines');
 const { CITY, nearby, nearestFirst } = require('../lib/overpass');
 const snapshot = require('../data/restaurants.json');
 
 const LOOKUPS_PER_IP = 20;      // per hour
 const LOOKUPS_OVERALL = 400;    // per hour, to stay a polite guest of the map service
 
-const withTerms = countries => Object.fromEntries(Object.entries(countries).map(([name, entry]) => [name, { terms: CUISINES[name], ...entry }]));
-
 function savedNear(spot) {
     const [south, west, north, east] = CITY.bbox.split(',').map(Number);
     if (spot.lat < south || spot.lat > north || spot.lon < west || spot.lon > east) return null;
     const countries = Object.fromEntries(Object.entries(snapshot.countries)
-        .map(([name, { results, regional }]) => [name, { results: nearestFirst(results, spot), ...(regional && { regional }) }]));
-    return { countries: withTerms(countries), fetchedAt: snapshot.generatedAt, saved: true };
+        .map(([name, entry]) => [name, { ...entry, results: nearestFirst(entry.results, spot) }]));
+    return { countries, fetchedAt: snapshot.generatedAt, saved: true };
 }
 
 async function tooMany(who, limit) {
@@ -57,7 +54,7 @@ module.exports = async (req, res) => {
     }
 
     try {
-        return res.status(200).json({ countries: withTerms(await nearby(spot, 50000)), fetchedAt: Date.now() });
+        return res.status(200).json({ countries: await nearby(spot, 50000), fetchedAt: Date.now() });
     } catch (_) {
         const saved = savedNear(spot);
         return saved ? res.status(200).json(saved) : res.status(502).json({ error: 'The map service is busy' });
