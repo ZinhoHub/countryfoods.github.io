@@ -1,7 +1,8 @@
-// Countries the group has picked but not reviewed yet, shared by everyone.
+// Countries the group has picked but not reviewed yet, shared by everyone in the group.
 // Stored as a Redis set of country names.
 
 const { redis, configured, cleanText, readBody } = require('../lib/redis');
+const { inGroup } = require('../lib/group');
 
 const SET_KEY = 'globalEats:picks';
 
@@ -11,6 +12,7 @@ module.exports = async (req, res) => {
     if (!configured) {
         return res.status(503).json({ error: 'Shared storage is not configured yet.' });
     }
+    if (!inGroup(req)) return res.status(401).json({ error: 'Enter the group code first.' });
 
     try {
         switch (req.method) {

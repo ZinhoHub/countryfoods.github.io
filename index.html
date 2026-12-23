@@ -27,7 +27,7 @@
             </div>
         </div>
         <div class="topbar-actions">
-            <span id="sync-status" class="sync-status" title="">Connecting…</span>
+            <button id="sync-status" class="sync-status" type="button" title="">Connecting…</button>
             <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme">
                 <span class="theme-icon theme-icon-light" aria-hidden="true">☀️</span>
                 <span class="theme-icon theme-icon-dark" aria-hidden="true">🌙</span>
@@ -86,7 +86,7 @@
             <div id="explore-actions" class="explore-actions">
                 <div class="explore-intro">
                     <h2 class="panel-title">Where next?</h2>
-                    <p class="card-sub">Spin for a random country the group hasn't eaten yet.</p>
+                    <p class="card-sub">Spin for a random country you haven't eaten yet.</p>
                 </div>
                 <button id="btn-pick" class="btn btn-primary btn-lg" type="button">
                     <span class="btn-icon">🎲</span> Pick a country
@@ -226,6 +226,25 @@
             <div id="continent-averages" class="card continent-list"></div>
         </section>
     </main>
+
+    <dialog id="group-dialog" class="card group-dialog" aria-label="Group">
+        <form id="group-join">
+            <h2 class="card-title">Join the group</h2>
+            <p class="card-sub">Your picks and reviews are saved in this browser. Got an invitation code? Enter it to use the group's shared list instead.</p>
+            <div class="field">
+                <label for="group-code">Invitation code</label>
+                <input type="text" id="group-code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            </div>
+            <button id="btn-group-join" class="btn btn-primary" type="submit">Join</button>
+        </form>
+        <div id="group-leave" class="hidden">
+            <h2 class="card-title">You're in the group</h2>
+            <p class="card-sub">Everyone in the group sees the same picks and reviews. Leaving only affects this browser.</p>
+            <button id="btn-group-leave" class="btn btn-secondary" type="button">Leave on this device</button>
+        </div>
+        <p id="group-error" class="group-error" role="alert"></p>
+        <button id="btn-group-close" class="btn btn-link" type="button">Close</button>
+    </dialog>
 
     <div id="map-tooltip" class="map-tooltip hidden" role="tooltip"></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
